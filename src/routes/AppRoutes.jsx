@@ -37,6 +37,7 @@ const SupportWorkspace = lazy(() => import("../pages/support/SupportWorkspace"))
 const LocationTransfersPage = lazy(() => import("../pages/transfers/LocationTransfers"));
 const ControlEmailPage = lazy(() => import("../pages/saas/ControlEmail"));
 const ControlAgentsPage = lazy(() => import("../pages/saas/ControlAgents"));
+const BackgroundJobsPage = lazy(() => import("../pages/saas/BackgroundJobs"));
 const ControlSettingsPage = lazy(() => import("../pages/saas/ControlSettings"));
 
 function ControlGuard() {
@@ -93,6 +94,7 @@ export default function AppRoutes() {
             <Route path="/movira-control/transfers" element={<PolicyRoute policy="transfers"><LocationTransfersPage /></PolicyRoute>} />
             <Route path="/movira-control/email" element={<PolicyRoute policy="settings"><ControlEmailPage /></PolicyRoute>} />
             <Route path="/movira-control/agents" element={<PolicyRoute policy="agents"><ControlAgentsPage /></PolicyRoute>} />
+            <Route path="/movira-control/background-jobs" element={<PolicyRoute policy="backgroundJobs"><BackgroundJobsPage /></PolicyRoute>} />
             <Route path="/movira-control/settings" element={<PolicyRoute policy="settings"><ControlSettingsPage /></PolicyRoute>} />
 
             <Route path="/payment-console" element={<Navigate to="/movira-control/payments" replace />} />

@@ -7,6 +7,7 @@ export const ACCESS_POLICIES = Object.freeze({
   gateways: ["saas.control.access"],
   support: ["saas.control.access"],
   transfers: [], // Restricted to platform super administrators.
+  agents: [],
   settings: ["saas.control.access"],
 });
 

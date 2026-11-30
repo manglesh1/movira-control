@@ -1,6 +1,8 @@
 import {baseApi} from '../../api/baseApi';
 const root='/saas/support';
 export const supportApi=baseApi.injectEndpoints({endpoints:b=>({
+ supportAgents:b.query({query:()=>`${root}/agents`,providesTags:['SaasControl']}),
+ saveSupportAgent:b.mutation({query:({key,...body})=>({url:key?`${root}/agents/${encodeURIComponent(key)}`:`${root}/agents`,method:key?'PATCH':'POST',body}),invalidatesTags:['SaasControl']}),
  supportLocations:b.query({query:()=>`${root}/locations`,providesTags:['SaasControl']}),
  supportReport:b.mutation({query:locationId=>({url:`${root}/report?locationId=${encodeURIComponent(locationId)}`,responseHandler:async r=>r.ok?{url:URL.createObjectURL(await r.blob())}:r.json()})}),
  controlTickets:b.query({query:args=>`${root}/tickets?${new URLSearchParams(Object.entries(args||{}).filter(([,v])=>v&&v!=='all'))}`,providesTags:['SaasControl']}),
@@ -11,4 +13,4 @@ export const supportApi=baseApi.injectEndpoints({endpoints:b=>({
  readControlNotification:b.mutation({query:id=>({url:`${root}/notifications/${id}/read`,method:'PATCH'}),invalidatesTags:['SaasControl']}),
  controlAttachment:b.mutation({query:id=>({url:`${root}/attachments/${id}`,responseHandler:async r=>r.ok?{url:URL.createObjectURL(await r.blob())}:r.json()})})
 })});
-export const {useSupportLocationsQuery,useSupportReportMutation,useControlTicketsQuery,useControlTicketQuery,useChangeControlTicketMutation,useReplyControlTicketMutation,useControlNotificationsQuery,useReadControlNotificationMutation,useControlAttachmentMutation}=supportApi;
+export const {useSupportAgentsQuery,useSaveSupportAgentMutation,useSupportLocationsQuery,useSupportReportMutation,useControlTicketsQuery,useControlTicketQuery,useChangeControlTicketMutation,useReplyControlTicketMutation,useControlNotificationsQuery,useReadControlNotificationMutation,useControlAttachmentMutation}=supportApi;

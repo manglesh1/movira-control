@@ -5,7 +5,20 @@ const locationHeaders = (locationId) =>
   Number(locationId) > 0 ? { "X-Location-Id": String(locationId) } : {};
 
 export const moviraControlApi = baseApi.injectEndpoints({
+  overrideExisting: import.meta.env.DEV,
   endpoints: (builder) => ({
+    getCalendarAgentLocations: builder.query({
+      query: () => "/saas/agents/calendar/locations",
+      transformResponse: (response) => response.data,
+      providesTags: [{ type: "SaasControl", id: "calendar-agent-locations" }],
+    }),
+    saveCalendarAgentLocation: builder.mutation({
+      query: ({ locationId }) => ({
+        url: `/saas/agents/calendar/locations/${encodeURIComponent(locationId)}`,
+        method: "PUT",
+      }),
+      invalidatesTags: [{ type: "SaasControl", id: "calendar-agent-locations" }],
+    }),
     getCustomerAuth: builder.query({
       query: (locationId) => locationId ? `/saas/parks/${locationId}/customer-auth` : "/saas/customer-auth",
       providesTags: [{ type: "SaasControl", id: "customer-auth" }],
@@ -466,6 +479,8 @@ export const moviraControlApi = baseApi.injectEndpoints({
 export const {
   useGetCustomerAuthQuery,
   useSaveCustomerAuthMutation,
+  useGetCalendarAgentLocationsQuery,
+  useSaveCalendarAgentLocationMutation,
   useGetSaasPlatformSettingsQuery,
   useUpdateSaasPlatformSettingsMutation,
   useGetSaasParksQuery,

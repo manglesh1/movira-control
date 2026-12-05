@@ -1,0 +1,668 @@
+/* AeroDataGrid extras: compact headers with a column menu, multi-column sort,
+   pinned columns, filter chips, resizable columns, fit/scroll layout,
+   collapsed row actions, long-text clamp, View menu. */
+
+@media (max-width: 720px) {
+  /* Let the page viewport own vertical swipes. The grid still pans across columns. */
+  [data-app="admin"] :is(
+    .page-layout--contained,
+    .page-layout__viewport,
+    .page-layout__body--contained,
+    .admin-listing-page,
+    .admin-listing-panel,
+    .bookings-list-page
+  ):has(.a-data-grid-table-shell) {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  [data-app="admin"] .a-card.a-data-grid-card:has(> .a-data-grid-table-shell) {
+    flex: 0 0 auto !important;
+    min-width: 0;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-data-grid-table-shell {
+    flex: 0 0 auto !important;
+    container-type: inline-size;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-data-grid-header-scroll {
+    display: block;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-data-grid-table-shell:not(.is-body-loading) .a-data-grid-scroll {
+    flex: 0 0 auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: auto;
+    touch-action: pan-x pan-y;
+    scrollbar-gutter: auto;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-table {
+    width: calc(100cqw + var(--a-grid-mobile-trailing-width)) !important;
+    min-width: 0 !important;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-table col {
+    width: var(--a-grid-mobile-column-width) !important;
+    min-width: 0 !important;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-table col:nth-child(-n + 3):not(.a-data-grid-action-col) {
+    width: calc(100cqw / var(--a-grid-mobile-leading-count)) !important;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-table :is(th, td) {
+    width: auto !important;
+  }
+
+  [data-app="admin"] .a-data-grid-card .a-table .a-table__actions-cell {
+    position: static;
+    box-shadow: none;
+  }
+}
+
+/* Header cell: the label, plus the sort arrow and funnel only when in use.
+   The sort hint and the ⋮ column menu sit over the right edge on hover or
+   focus, so the label keeps the whole width. */
+[data-app="admin"] .a-table thead th.a-data-grid-th {
+  position: relative;
+}
+[data-app="admin"] .a-table--header thead th.a-data-grid-th {
+  position: relative;
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+  vertical-align: middle;
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__inner--actions {
+  justify-content: flex-end;
+  width: 100%;
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__sort,
+[data-app="admin"] .a-table thead .a-data-grid-th__filtered {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+/* Active sort and filter icons use the theme colour (--brand-primary, set per
+   theme). Raised above typography.css, which gives every header element the
+   header text colour. */
+:root body [data-app="admin"][data-app] .a-table thead :is(.a-data-grid-th__sort, .a-data-grid-th__filtered, .a-data-grid-th__sort svg, .a-data-grid-th__filtered svg, .a-data-grid-th__sort svg *, .a-data-grid-th__filtered svg *) {
+  color: var(--brand-primary, var(--admin-accent, #7220E6));
+}
+:root body [data-app="admin"][data-app] .a-table thead .a-data-grid-th__sort-badge { color: #fff; }
+/* The hover sort hint and the ⋮ button too (the hint fainter). */
+:root body [data-app="admin"][data-app] .a-table thead :is(.a-data-grid-th__hint, .a-data-grid-th__hint *, .a-data-grid-th__menu-btn, .a-data-grid-th__menu-btn *) {
+  color: var(--brand-primary, var(--admin-accent, #7220E6));
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__sort svg { width: 10px; height: 10px; }
+[data-app="admin"] .a-table thead .a-data-grid-th__sort-badge {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--brand-primary, var(--admin-accent, #7220E6));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 15px;
+  text-align: center;
+}
+/* Filtered: a filled funnel in the theme colour. */
+[data-app="admin"] .a-table thead .a-data-grid-th__filtered {
+  color: var(--brand-primary, var(--admin-accent, #7220E6));
+}
+[data-app="admin"] .a-table thead .a-data-grid-th__filtered .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Hover / focus tools: faint sort hint + ⋮, over the right edge with a fade. */
+[data-app="admin"] .a-table thead th.a-data-grid-th > .a-data-grid-th__tools {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: none;
+  padding-left: 16px;
+  overflow: visible;
+  background: inherit;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14px);
+  mask-image: linear-gradient(to right, transparent, #000 14px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+[data-app="admin"] .a-table thead th.a-data-grid-th:hover > .a-data-grid-th__tools,
+[data-app="admin"] .a-table thead th.a-data-grid-th:focus-within > .a-data-grid-th__tools,
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-menu-open > .a-data-grid-th__tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-dragging > .a-data-grid-th__tools { opacity: 0; }
+[data-app="admin"] .a-data-grid-th__hint {
+  display: inline-flex;
+  opacity: 0.6;
+}
+[data-app="admin"] .a-data-grid-th__menu-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-th__menu-btn:hover,
+[data-app="admin"] .a-data-grid-th__menu-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+[data-app="admin"] .a-data-grid-th__menu-btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+[data-app="admin"] .a-table thead th.a-data-grid-th:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (hover: none) {
+  /* Touch screens have no hover: keep the ⋮ reachable. */
+  [data-app="admin"] .a-table thead th.a-data-grid-th > .a-data-grid-th__tools { opacity: 1; pointer-events: auto; }
+  [data-app="admin"] .a-data-grid-th__hint { display: none; }
+}
+
+[data-app="admin"] .a-data-grid-actions-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-actions-toggle svg { width: 12px; height: 12px; }
+[data-app="admin"] .a-data-grid-actions-toggle:hover,
+[data-app="admin"] .a-data-grid-actions-toggle:focus-visible {
+  opacity: 1;
+  border-color: currentColor;
+}
+
+/* Pinned columns stick to the left edge while the table scrolls sideways. */
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-pinned { z-index: 7; }
+[data-app="admin"] .a-table tbody td.is-pinned { z-index: 3; }
+[data-app="admin"] .a-table :is(th, td).is-pinned-last { box-shadow: 4px 0 6px -4px rgba(15, 23, 42, 0.28); }
+
+/* Column menu and cell menu. */
+[data-app="admin"] .a-data-grid-menu { padding: 6px; }
+[data-app="admin"] .a-data-grid-menu__title {
+  padding: 6px 10px 4px;
+  color: var(--text-muted, #5f6880);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-app="admin"] .a-data-grid-menu__group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 0;
+  border-top: 1px solid var(--input-border, #dfe2ef);
+}
+[data-app="admin"] .a-data-grid-menu__title + .a-data-grid-menu__group { border-top: 0; }
+[data-app="admin"] .a-data-grid-menu__filter { padding: 8px 6px; }
+[data-app="admin"] .a-data-grid-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-strong, #171a2d);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-menu__item svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-menu__icon { display: inline-grid; place-items: center; width: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-menu__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-app="admin"] .a-data-grid-menu__item:hover,
+[data-app="admin"] .a-data-grid-menu__item:focus-visible {
+  background: var(--brand-primary-soft, #f0eeff);
+  outline: none;
+}
+[data-app="admin"] .a-data-grid-menu__item.is-current { color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-menu__hint { margin-left: auto; color: var(--text-muted, #5f6880); font-size: 11px; font-weight: 600; }
+
+/* Active filters as removable chips in the footer. */
+[data-app="admin"] .a-data-grid-chips {
+  display: flex;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+[data-app="admin"] .a-data-grid-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--brand-primary-soft, #f0eeff);
+  color: var(--brand-primary, var(--admin-accent, #7220E6));
+  font-size: 12.5px;
+  font-weight: 700;
+}
+[data-app="admin"] .a-data-grid-chip__text {
+  min-width: 0;
+  max-width: 260px;
+  padding: 3px 2px 3px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-chip__remove {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 1px 2px 1px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-chip__remove:hover,
+[data-app="admin"] .a-data-grid-chip__remove:focus-visible { background: color-mix(in srgb, currentColor 14%, transparent); }
+/* index.css paints every footer button (".a-data-grid-footer button") white with
+   the heading colour, !important. Chips and Clear all keep the theme colour. */
+:root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chip__remove, .a-data-grid-chips__clear),
+:root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chip__remove, .a-data-grid-chips__clear):hover {
+  border-color: transparent !important;
+  color: var(--brand-primary, var(--admin-accent, #7220E6)) !important;
+}
+:root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chips__clear),
+:root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chips__clear):hover {
+  background: transparent !important;
+}
+:root body [data-app="admin"][data-app] .a-data-grid-chips .a-data-grid-chip__remove { background: transparent !important; }
+:root body [data-app="admin"][data-app] .a-data-grid-chips .a-data-grid-chip__remove:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--brand-primary, #7220E6) 16%, transparent) !important;
+}
+[data-app="admin"] .a-data-grid-chips__clear { font-size: 12.5px; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+
+@media (max-width: 720px) {
+  /* Small screens pan the whole table; pinning would cover it. */
+  [data-app="admin"] .a-table :is(th, td).is-pinned { position: static !important; box-shadow: none; }
+}
+
+/* Drag the right edge of a header to resize the column. */
+[data-app="admin"] .a-data-grid-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+[data-app="admin"] .a-data-grid-resize::after {
+  content: "";
+  position: absolute;
+  top: 25%;
+  bottom: 25%;
+  right: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+[data-app="admin"] .a-data-grid-th:hover .a-data-grid-resize::after,
+[data-app="admin"] .a-data-grid-resize:focus-visible::after { opacity: 0.45; }
+[data-app="admin"] .a-data-grid-resize:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+body.a-data-grid-resizing,
+body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* Fit to screen: no sideways scroll, text wraps to fit the column. */
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-data-grid-scroll,
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-data-grid-header-scroll {
+  overflow-x: hidden;
+}
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-table tbody td {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  text-overflow: clip;
+}
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-table thead .a-data-grid-th__label {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-table tbody td.num {
+  white-space: nowrap !important;
+}
+[data-app="admin"] .a-data-grid-table-shell.is-fit .a-table tbody td .row-actions {
+  flex-wrap: wrap;
+}
+
+/* Long rich text: clamp to three lines; the full text shows on hover. */
+[data-app="admin"] .a-data-grid-clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: normal;
+}
+[data-app="admin"] .a-table tbody td.is-truncated { cursor: help; }
+
+[data-app="admin"] .a-data-grid-filter-empty td {
+  padding: 18px 14px;
+  text-align: center;
+  white-space: normal;
+}
+
+[data-app="admin"] .a-data-grid-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-primary-deep, var(--admin-accent-deep, #480D9A));
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-link:disabled { opacity: 0.45; cursor: default; text-decoration: none; }
+[data-app="admin"] .a-data-grid-footer__filtered { color: var(--ink-600, #5f6880); }
+
+/* Floating panels: column filter, collapsed actions, View menu. */
+[data-app="admin"] .a-data-grid-floating {
+  z-index: 2147482000;
+  padding: 12px;
+  border: 1px solid var(--input-border, #dfe2ef);
+  border-radius: 12px;
+  background: var(--surface-panel-strong, #fff);
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.2);
+  color: var(--text-strong, #171a2d);
+  font-size: 13px;
+}
+[data-app="admin"] .a-data-grid-floating__label {
+  display: block;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--text-muted, #5f6880);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+[data-app="admin"] .a-data-grid-floating__note {
+  margin: 8px 0 0;
+  color: var(--text-muted, #5f6880);
+  font-size: 12px;
+}
+[data-app="admin"] .a-data-grid-floating__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+}
+[data-app="admin"] .a-data-grid-filter-input,
+[data-app="admin"] .a-data-grid-view-panel__save input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--input-border, #dfe2ef);
+  border-radius: 8px;
+  background: var(--input-bg, #fff);
+  color: inherit;
+  font: inherit;
+}
+[data-app="admin"] .a-data-grid-filter-input:focus,
+[data-app="admin"] .a-data-grid-view-panel__save input:focus {
+  outline: 2px solid var(--brand-primary, #7220E6);
+  outline-offset: 1px;
+}
+
+/* Collapsed actions: the row's actions listed with their names. */
+[data-app="admin"] .a-data-grid-actions-popover { padding: 6px; min-width: 200px; }
+[data-app="admin"] .a-data-grid-actions-popover .row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-strong, #171a2d);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn::after {
+  content: attr(title);
+}
+/* Tooltip replaces the native title with an accessible label. */
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn[aria-label]::after {
+  content: attr(aria-label);
+}
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn:hover,
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn:focus-visible {
+  background: var(--brand-primary-soft, #f0eeff);
+}
+[data-app="admin"] .a-data-grid-actions-popover .icon-btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+/* View menu */
+[data-app="admin"] .a-data-grid-view-panel { width: 300px; max-height: min(560px, calc(100vh - 32px)); overflow: auto; }
+[data-app="admin"] .a-data-grid-view-panel__section {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--input-border, #dfe2ef);
+}
+[data-app="admin"] .a-data-grid-view-panel__section:first-of-type { border-top: 0; padding-top: 0; }
+[data-app="admin"] .a-data-grid-view-panel__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-view-panel__option input { margin-top: 3px; accent-color: var(--brand-primary, #7220E6); }
+[data-app="admin"] .a-data-grid-view-panel__option span { display: flex; flex-direction: column; gap: 1px; }
+[data-app="admin"] .a-data-grid-view-panel__option small { color: var(--text-muted, #5f6880); font-size: 12px; }
+[data-app="admin"] .a-data-grid-view-panel__links { display: flex; flex-wrap: wrap; gap: 14px; }
+[data-app="admin"] .a-data-grid-view-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+[data-app="admin"] .a-data-grid-view-list li { display: flex; align-items: center; gap: 4px; border-radius: 8px; }
+[data-app="admin"] .a-data-grid-view-list li.is-active { background: var(--brand-primary-soft, #f0eeff); }
+[data-app="admin"] .a-data-grid-view-list__apply {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-view-list__apply:hover { background: var(--surface-muted, #f7f8fc); }
+[data-app="admin"] .a-data-grid-view-list__delete {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted, #5f6880);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-view-list__delete:hover { background: var(--brand-danger-soft, rgba(220, 38, 38, 0.1)); color: var(--brand-danger, #dc2626); }
+[data-app="admin"] .a-data-grid-view-panel__update { width: 100%; margin-bottom: 8px; }
+[data-app="admin"] .a-data-grid-view-panel__save { display: flex; gap: 6px; }
+[data-app="admin"] .a-data-grid-view-btn.has-view {
+  border-color: var(--brand-primary, #7220E6);
+  color: var(--brand-primary-deep, #480D9A);
+}
+
+/* Cancelled rows: greyed out, not struck through (the status pill says
+   "Cancelled"); only the booking number keeps the strike. */
+[data-app="admin"] .a-table tbody tr.is-cancelled td,
+[data-app="admin"] .a-card .a-table tbody tr.is-cancelled td {
+  text-decoration: none !important;
+  color: var(--ink-400, #9aa1b3) !important;
+}
+[data-app="admin"] .a-table tbody tr.is-cancelled td .a-pill,
+[data-app="admin"] .a-table tbody tr.is-cancelled td .icon-btn { opacity: 1; }
+[data-app="admin"] .a-table tbody tr.is-cancelled .id-link { text-decoration: line-through; }
+
+/* Number column filter: condition + value(s). */
+[data-app="admin"] .a-data-grid-number-filter { display: flex; flex-direction: column; gap: 6px; }
+[data-app="admin"] .a-data-grid-number-filter__values { display: flex; gap: 6px; }
+[data-app="admin"] .a-data-grid-number-filter__values input { min-width: 0; }
+
+/* Column reordering: drag a header; a bar shows where it will land. */
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-draggable { cursor: grab; }
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-dragging { opacity: 0.45; }
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-before { box-shadow: inset 3px 0 0 var(--brand-primary, #7220E6); }
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-after { box-shadow: inset -3px 0 0 var(--brand-primary, #7220E6); }
+[data-app="admin"] .a-data-grid-move { display: inline-flex; gap: 2px; margin-left: auto; }
+[data-app="admin"] .a-data-grid-move__btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted, #5f6880);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+[data-app="admin"] .a-data-grid-move__btn:hover,
+[data-app="admin"] .a-data-grid-move__btn:focus-visible {
+  border-color: var(--input-border, #dfe2ef);
+  background: var(--surface-muted, #f7f8fc);
+  color: var(--text-strong, #171a2d);
+}
+
+/* Group sections (grouping prop): a full-width header row per group. */
+[data-app="admin"] .a-table tbody tr.a-data-grid-group-row td {
+  padding: 0;
+  background: var(--surface-muted, #f4f5f8);
+  border-top: 1.5px solid var(--ink-100, #e4e7ee);
+  position: static;
+}
+[data-app="admin"] .a-table tbody tr.a-data-grid-group-row.is-warning td {
+  background: var(--brand-warning-soft, #fff7e6);
+  border-top-color: var(--brand-warning-border, #f5c66b);
+}
+.a-data-grid-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text-strong, #1c2033);
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.a-data-grid-group-toggle:disabled { cursor: default; }
+.a-data-grid-group-toggle:focus-visible { outline: 2px solid var(--brand-primary, #7220E6); outline-offset: -2px; }
+.a-data-grid-group-row.is-warning .a-data-grid-group-label { color: var(--brand-warning-dark, #8a5a00); }
+.a-data-grid-group-row.is-muted .a-data-grid-group-label { color: var(--text-muted, #6b7285); }
+.a-data-grid-group-summary {
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-muted, #6b7285);
+}
+.a-data-grid-group-chevron { display: inline-flex; transition: transform 0.15s ease; }
+.a-data-grid-group-chevron.is-collapsed { transform: rotate(-90deg); }
+
+.a-data-grid-group-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.a-data-grid-group-select select {
+  max-width: 150px;
+}

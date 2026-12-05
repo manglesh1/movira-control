@@ -36,3 +36,8 @@ test("location transfers require platform super-administrator access", () => {
  assert.equal(canAccessPolicy({token:"jwt",user:{role_id:4},actionPermissions:["saas.control.access"]},"transfers"),false);
  assert.equal(canAccessPolicy({token:"jwt",user:{role_id:1}},"transfers"),true);
 });
+
+test("file explorer is restricted to platform super administrators", () => {
+  assert.equal(canAccessPolicy({ token: "jwt", user: { role_id: 4 }, actionPermissions: ["saas.control.access"] }, "fileExplorer"), false);
+  assert.equal(canAccessPolicy({ token: "jwt", user: { role_id: 1 } }, "fileExplorer"), true);
+});

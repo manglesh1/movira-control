@@ -20,7 +20,7 @@ export const fileExplorerApi = baseApi.injectEndpoints({
       transformResponse: (response) => response?.data,
     }),
     getExplorerTail: builder.query({
-      query: ({ source, path, bytes }) => ({ url: `${root}/tail`, params: { source, path, bytes } }),
+      query: ({ source, path, bytes }) => ({ url: `${root}/tail`, method: "POST", body: { source, path, bytes } }),
       transformResponse: (response) => response?.data,
     }),
   }),
@@ -32,16 +32,16 @@ export const {
   useLazyGetExplorerTailQuery,
 } = fileExplorerApi;
 
-export function downloadUrl(source, path) {
-  const params = new URLSearchParams({ source, path });
-  return `${resolveApiBaseUrl()}${root}/download?${params}`;
-}
-
-async function authorizedFetch(url, store, signal) {
-  const send = (token) => fetch(url, {
+async function authorizedFetch(source, path, store, signal) {
+  const send = (token) => fetch(`${resolveApiBaseUrl()}${root}/download`, {
+    method: "POST",
     credentials: "include",
     signal,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ source, path }),
   });
   let response = await send(store.getState()?.auth?.token);
   if (response.status === 401) {
@@ -89,7 +89,7 @@ export async function pullFile({ source, path, name, store, onProgress, signal, 
 
   if (askWhereToSave && typeof window.showSaveFilePicker === "function") {
     const handle = await window.showSaveFilePicker({ suggestedName: name });
-    const response = await authorizedFetch(downloadUrl(source, path), store, signal);
+    const response = await authorizedFetch(source, path, store, signal);
     total.size = Number(response.headers.get("content-length")) || null;
     const writable = await handle.createWritable();
     try {
@@ -102,7 +102,7 @@ export async function pullFile({ source, path, name, store, onProgress, signal, 
     return { savedTo: handle.name, bytes: total.received };
   }
 
-  const response = await authorizedFetch(downloadUrl(source, path), store, signal);
+  const response = await authorizedFetch(source, path, store, signal);
   total.size = Number(response.headers.get("content-length")) || null;
   const chunks = [];
   await pump(response, report, (chunk) => { chunks.push(chunk); });

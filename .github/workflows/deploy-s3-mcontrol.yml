@@ -15,9 +15,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: ap-south-1
+  AWS_REGION: ca-central-1
   AWS_ROLE_ARN: arn:aws:iam::072508717210:role/movira-github-actions-deploy
-  FRONTEND_BUCKET: web-s3-movira-control
+  FRONTEND_BUCKET: movira-control-072508717210-ca-central-1
   CLOUDFRONT_DISTRIBUTION_ID: E5RHB3IK3X8KZ
   APP_URL: https://control.movira360.com
 

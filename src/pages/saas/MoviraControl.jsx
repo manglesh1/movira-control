@@ -1,3 +1,4 @@
+import { formatControlDate } from "../../features/saas/displayDate.js";
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import CustomerAuthSettings from "./CustomerAuthSettings";
 import { createPortal } from "react-dom";
@@ -452,12 +453,7 @@ function defaultDemoExpiryValue() {
   return new Date(expiry.getTime() - offsetMs).toISOString().slice(0, 10);
 }
 
-function dateOnly(value) {
-  if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
-}
+const dateOnly = formatControlDate;
 
 function dateTime(value) {
   if (!value) return "-";

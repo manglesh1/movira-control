@@ -14,7 +14,7 @@ const rawBaseQuery = fetchBaseQuery({
     const skipJsonContentType =
       headers.get("x-skip-json-content-type") === "true";
     headers.delete("x-skip-json-content-type");
-    if (!skipJsonContentType) {
+    if (!skipJsonContentType && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
     return headers;

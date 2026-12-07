@@ -536,6 +536,8 @@ export const {
 
 export const controlEmailApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    getControlEmailAttachmentFiles: builder.query({query:()=>"/saas/email/attachment-files"}),
+    uploadControlEmailAttachmentFile: builder.mutation({query:({file})=>({url:"/saas/email/attachment-files",method:"POST",params:{name:file.name},headers:{"Content-Type":"application/octet-stream"},body:file})}),
     getControlEmailCatalog: builder.query({
       query: () => "/saas/email/templates",
       providesTags: [{ type: "SaasControl", id: "email-catalog" }],
@@ -560,6 +562,8 @@ export const controlEmailApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useLazyGetControlEmailAttachmentFilesQuery,
+  useUploadControlEmailAttachmentFileMutation,
   useGetControlEmailCatalogQuery,
   useGetControlEmailTemplateQuery,
   usePublishControlEmailTemplateMutation,

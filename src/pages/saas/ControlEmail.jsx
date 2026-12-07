@@ -1,9 +1,13 @@
-import { useState } from "react";
+import TransactionalEditorOptions from "../../components/email/TransactionalEditorOptions.jsx";
+import TransactionalSectionEditor from "../../components/email/TransactionalSectionEditor.jsx";
+import { useCallback, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { toast } from "sonner";
 import { isSuperAdmin } from "../../auth/access";
 import AccessDenied from "../AccessDenied";
 import {
+  useLazyGetControlEmailAttachmentFilesQuery,
+  useUploadControlEmailAttachmentFileMutation,
   useGetControlEmailCatalogQuery,
   useGetControlEmailTemplateQuery,
   useGetControlEmailOperationsQuery,
@@ -103,11 +107,16 @@ function MasterTemplate({ row }) {
 }
 
 function MasterEditor({ row, template, refreshing }) {
+  const [listFiles] = useLazyGetControlEmailAttachmentFilesQuery();
+  const [uploadFile] = useUploadControlEmailAttachmentFileMutation();
+  const loadEmailFiles = useCallback(async () => (await listFiles(undefined, false).unwrap()).data, [listFiles]);
+  const uploadEmailFile = useCallback(async file => (await uploadFile({file}).unwrap()).data, [uploadFile]);
   const [subject, setSubject] = useState(template.subject || "");
   const [content, setContent] = useState(template.editorType === "design" ? JSON.stringify(template.designJson, null, 2) : template.body);
   const [plainText, setPlainText] = useState(template.plainText || "");
   const [eventType, setEventType] = useState(row.events[0]?.type || "");
   const [preview, setPreview] = useState(null);
+  const [editorView, setEditorView] = useState("sections");
   const [publish, publishing] = usePublishControlEmailTemplateMutation();
   const [render, rendering] = usePreviewControlEmailTemplateMutation();
   const [restore, restoring] = useRestoreControlEmailTemplateMutation();
@@ -153,17 +162,46 @@ function MasterEditor({ row, template, refreshing }) {
     }
   }
 
+  const parsedDesign = useMemo(() => {
+    if (template.editorType !== "design") return null;
+    try { return JSON.parse(content); } catch { return null; }
+  }, [template.editorType, content]);
+
   return (
     <section className={`${panel} space-y-4`}>
       <div>
-        <h2 className="text-lg font-bold">{row.name} · {row.locale}</h2>
+        <div className="flex items-start justify-between gap-3"><h2 className="text-lg font-bold">{row.name} · {row.locale}</h2>{template.editorType === "design" && <TransactionalEditorOptions value={editorView} onChange={setEditorView} advancedLabel="Advanced JSON" status="Master default · location customizations stay unchanged"/>}</div>
         <p className="mt-1 text-sm">Master template · {row.key} · {row.customizedLocations || 0} location customizations</p>
         <p className="mt-1 text-sm">Publishing updates locations using this default. Location-specific overrides keep their own content.</p>
-        <div className="mt-3 space-y-2" aria-label="Event bindings">{row.events.map(event => <div key={event.type} className="rounded-lg border border-slate-200 p-3 text-sm"><strong>{staffFlows.find(flow => flow.event === event.type)?.label || event.description || event.type}</strong><p className="text-green-700">Active CRM binding</p><code className="block break-all text-xs">{event.type} → {event.templateKey || row.key}</code><p className="mt-1">{event.description}</p>{event.requiredVariables?.length > 0 && <p className="mt-2">Backend variables: {event.requiredVariables.map(variable => <code key={variable} className="mr-2 inline-block">{`{{${variable}}}`}</code>)}</p>}</div>)}</div>
+        <details className="mt-3 space-y-2" aria-label="Event bindings"><summary className="cursor-pointer text-sm font-semibold">Event bindings · {row.events.length} active</summary>{row.events.map(event => <div key={event.type} className="rounded-lg border border-slate-200 p-3 text-sm"><strong>{staffFlows.find(flow => flow.event === event.type)?.label || event.description || event.type}</strong><p className="text-green-700">Active CRM binding</p><code className="block break-all text-xs">{event.type} → {event.templateKey || row.key}</code><p className="mt-1">{event.description}</p>{event.requiredVariables?.length > 0 && <p className="mt-2">Backend variables: {event.requiredVariables.map(variable => <code key={variable} className="mr-2 inline-block">{`{{${variable}}}`}</code>)}</p>}</div>)}</details>
       </div>
       <form className="grid gap-3" onSubmit={publishMaster}>
-        <label className="grid gap-1 text-sm font-semibold">Subject<input className={field} required maxLength={500} value={subject} onChange={(event) => { setSubject(event.target.value); setPreview(null); }} /></label>
-        <label className="grid gap-1 text-sm font-semibold">{template.editorType === "design" ? "Design JSON" : "Email HTML"}<textarea className={`${field} font-mono`} required rows={12} value={content} onChange={(event) => { setContent(event.target.value); setPreview(null); }} /></label>
+        {(template.editorType !== "design" || editorView !== "sections") && <label className="grid gap-1 text-sm font-semibold">Subject<input className={field} required maxLength={500} value={subject} onChange={(event) => { setSubject(event.target.value); setPreview(null); }} /></label>}
+
+        {template.editorType === "design" && editorView === "sections" ? parsedDesign?.sections?.length ? (
+          <div className="txn-control-editor-shell txn-control-workspace">
+            <TransactionalSectionEditor
+              subject={subject}
+              onSubjectChange={value => {setSubject(value);setPreview(null);}}
+              onListFiles={loadEmailFiles}
+              onUploadFile={uploadEmailFile}
+              design={parsedDesign}
+              templateKey={row.key}
+              context="master"
+              sampleKey={JSON.stringify({ subject, plainText, eventType })}
+              onChange={(next) => { setContent(JSON.stringify(next, null, 2)); setPreview(null); }}
+              onRender={async (nextDesign, { signal } = {}) => {
+                const request = render({ ...payload(), designJson: nextDesign, eventType });
+                const abort = () => request.abort();
+                signal?.addEventListener("abort", abort, { once: true });
+                try { return (await request.unwrap()).data; }
+                finally { signal?.removeEventListener("abort", abort); }
+              }}
+            />
+          </div>
+        ) : <p role="alert">The design JSON is invalid or has no sections. Open Advanced JSON to correct it.</p> : (
+          <label className="grid gap-1 text-sm font-semibold">{template.editorType === "design" ? "Design JSON" : "Email HTML"}<textarea className={`${field} font-mono`} required rows={12} value={content} onChange={(event) => { setContent(event.target.value); setPreview(null); }} /></label>
+        )}
         <label className="grid gap-1 text-sm font-semibold">Plain text fallback<textarea className={field} rows={3} value={plainText} onChange={(event) => { setPlainText(event.target.value); setPreview(null); }} /></label>
         <div className="flex flex-wrap items-center gap-2">
           {row.events.length > 1 && <select aria-label="Preview event" className={secondary} value={eventType} onChange={(event) => { setEventType(event.target.value); setPreview(null); }}>{row.events.map((event) => <option key={event.type}>{event.type}</option>)}</select>}

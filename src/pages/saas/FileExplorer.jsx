@@ -232,6 +232,8 @@ export default function FileExplorer() {
   const [cursor, setCursor] = useState(null);
   const [truncated, setTruncated] = useState(false);
   const [search, setSearch] = useState("");
+  const [modifiedFrom, setModifiedFrom] = useState("");
+  const [modifiedTo, setModifiedTo] = useState("");
   const [selected, setSelected] = useState(() => new Set());
   const [preview, setPreview] = useState(null);
   const [transfers, setTransfers] = useState([]);
@@ -269,8 +271,21 @@ export default function FileExplorer() {
 
   const visible = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return needle ? entries.filter((entry) => entry.name.toLowerCase().includes(needle)) : entries;
-  }, [entries, search]);
+    return entries.filter((entry) => {
+      if (needle && !entry.name.toLowerCase().includes(needle)) return false;
+      if (!modifiedFrom && !modifiedTo) return true;
+      // Keep folders navigable while narrowing the files in the listing.
+      if (entry.kind === "folder") return true;
+      const date = entry.modifiedAt ? new Date(entry.modifiedAt) : null;
+      if (!date || !Number.isFinite(date.getTime())) return false;
+      const day = [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0"),
+      ].join("-");
+      return (!modifiedFrom || day >= modifiedFrom) && (!modifiedTo || day <= modifiedTo);
+    });
+  }, [entries, search, modifiedFrom, modifiedTo]);
   const visibleFiles = visible.filter((entry) => entry.kind === "file");
   const allSelected = visibleFiles.length > 0 && visibleFiles.every((entry) => selected.has(entry.path));
 
@@ -408,6 +423,19 @@ export default function FileExplorer() {
                     className="min-h-8 w-48 rounded-lg border border-[var(--stroke-soft)] bg-[var(--surface-app)] pl-7 pr-2 text-xs"
                   />
                 </label>
+                <fieldset className="flex flex-wrap items-center gap-2">
+                  <legend className="sr-only">Modified date</legend>
+                  <label className="flex items-center gap-1 text-xs font-semibold">
+                    Modified from
+                    <input type="date" value={modifiedFrom} max={modifiedTo || undefined}
+                      onChange={(event) => setModifiedFrom(event.target.value)} className={buttonClass} />
+                  </label>
+                  <label className="flex items-center gap-1 text-xs font-semibold">
+                    to
+                    <input type="date" aria-label="Modified through" value={modifiedTo} min={modifiedFrom || undefined}
+                      onChange={(event) => setModifiedTo(event.target.value)} className={buttonClass} />
+                  </label>
+                </fieldset>
                 <button type="button" className={primaryClass} disabled={!selected.size} onClick={downloadSelected}>
                   <FiDownload /> Download {selected.size ? `${selected.size} file${selected.size === 1 ? "" : "s"}` : "selected"}
                 </button>
@@ -419,7 +447,7 @@ export default function FileExplorer() {
             )}
 
             <AeroDataGrid
-              key={JSON.stringify([sourceId, path, search])}
+              key={JSON.stringify([sourceId, path, search, modifiedFrom, modifiedTo])}
               columns={columns}
               data={visible}
               rowKey={(entry) => entry.path}
@@ -427,7 +455,7 @@ export default function FileExplorer() {
               rowActions={rowActions}
               loading={listing.isFetching}
               bodyLoading={listing.isFetching}
-              emptyTitle={search ? "No matches in this folder." : "This folder is empty."}
+              emptyTitle={search || modifiedFrom || modifiedTo ? "No matches in this folder." : "This folder is empty."}
               emptyHint=""
               prefsKey="control-file-explorer"
               enableExport={false}

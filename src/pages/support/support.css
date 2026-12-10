@@ -23,3 +23,7 @@
  .sc-issue-layout { display: flex; flex-direction: column; }
  .sc-issue-layout > * { width: 100%; }
 }
+
+.sc-recheck { display: grid; gap: .8rem; padding: 1rem; margin-bottom: 1rem; border: 1px solid var(--stroke-soft, #d9d4e6); border-radius: .75rem; }
+.sc-recheck > button { justify-self: start; }
+.sc-recheck textarea { width: 100%; min-height: 4rem; }

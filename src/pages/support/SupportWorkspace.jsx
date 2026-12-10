@@ -3,7 +3,8 @@ import {useSearchParams} from 'react-router-dom';
 import {FiInbox,FiBell,FiGrid,FiX,FiPaperclip,FiArrowRight,FiDownload,FiUsers} from 'react-icons/fi';
 import {useSupportAgentsQuery,useSaveSupportAgentMutation,useDeleteSupportAgentMutation,useSupportLocationsQuery,useSupportReportMutation,useControlTicketsQuery,useControlTicketQuery,useLazyControlTicketQuery,useChangeControlTicketMutation,useReplyControlTicketMutation,useControlNotificationsQuery,useReadControlNotificationMutation,useControlAttachmentMutation} from '../../features/support/supportApi';
 import './support.css';
-const statuses={open:'Open',in_progress:'In progress',waiting_staff:'Awaiting support',waiting_customer:'Waiting for customer',under_review:'Under review',planned:'Planned',resolved:'Resolved',closed:'Closed',not_planned:'Not planned'};
+const reviewStatuses = {qa_recheck:'Internal QA on Test',qa_verified:'QA verified · awaiting production',ready_to_recheck:'Ready to recheck'};
+const statuses={...reviewStatuses,open:'Open',in_progress:'In progress',waiting_staff:'Awaiting support',waiting_customer:'Waiting for customer',under_review:'Under review',planned:'Planned',resolved:'Resolved',closed:'Closed',not_planned:'Not planned'};
 const priorities=['low','medium','high','urgent'];
 const date=v=>v?new Date(v).toLocaleString():'—';
 const label=v=>String(v||'—').replaceAll('_',' ');
@@ -75,7 +76,7 @@ function Evidence({ file }) {
   </dialog>
  </div>;
 }
-function ReplyForm({id, onNotice}) {
+function ReplyForm({id, ticket, onNotice}) {
  const [reply,{isLoading:sending}] = useReplyControlTicketMutation();
  const [message,setMessage] = useState('');
  const [internal,setInternal] = useState(false);
@@ -94,6 +95,11 @@ function ReplyForm({id, onNotice}) {
  async function submitReply(event) {
   event.preventDefault();
   const body = new FormData();
+  const resolve = event.nativeEvent.submitter?.value === 'resolve';
+  if (resolve) {
+   body.append('resolve', 'true');
+   body.append('version', ticket.updatedAt);
+  }
   body.append('message',message);
   body.append('internalNote',String(internal));
   files.forEach(file=>body.append('files',file));
@@ -102,14 +108,15 @@ function ReplyForm({id, onNotice}) {
    setMessage('');
    setFiles([]);
    setFailure('');
-   onNotice(internal?'Internal note saved.':'Reply sent to the client.');
+   onNotice(resolve?'Ticket resolved and returned to the park.':internal?'Internal note saved.':'Reply sent to the client.');
   } catch(cause) { setFailure(error(cause)); }
  }
- return <form onSubmit={submitReply}><Field label={internal?'Internal note':'Public reply'}><textarea disabled={sending} rows="4" maxLength="4000" required value={message} onChange={e=>setMessage(e.target.value)} placeholder={internal?'Only your support team can see this note.':'This reply will be visible to the client in Movira.'}/></Field><Field label="Add screenshots or files"><input type="file" multiple disabled={sending} accept="image/png,image/jpeg,image/webp,application/pdf" onChange={pickFiles}/></Field>
+ return <form onSubmit={submitReply}><Field label={internal?'Internal note':'Public reply'}><textarea disabled={sending} rows="4" maxLength="4000" value={message} onChange={e=>setMessage(e.target.value)} placeholder={internal?'Only your support team can see this note.':'This reply will be visible to the client in Movira.'}/></Field><Field label="Add screenshots or files"><input type="file" multiple disabled={sending} accept="image/png,image/jpeg,image/webp,application/pdf" onChange={pickFiles}/></Field>
   <small>Choose up to 5 files together or add more in another selection. 5 MB each, 10 MB total.</small>
   {files.map((file,index)=><div className="sc-evidence" key={index}><span>{file.name}</span><button type="button" disabled={sending} onClick={()=>setFiles(files.filter((_,i)=>i!==index))}>Remove</button></div>)}
   {failure && <p role="alert">{failure}</p>}
-  <label className="sc-check"><input type="checkbox" disabled={sending} checked={internal} onChange={e=>setInternal(e.target.checked)}/> Internal note (not visible to client)</label><button className="primary" disabled={sending||!message.trim()}>{sending?'Saving…':internal?'Save internal note':'Send reply'}</button></form>;
+  <label className="sc-check"><input type="checkbox" disabled={sending} checked={internal} onChange={e=>setInternal(e.target.checked)}/> Internal note (not visible to client)</label><button className="primary" disabled={sending||!message.trim()}>{sending?'Saving…':internal?'Save internal note':'Send reply'}</button>
+  {!['resolved','closed','not_planned'].includes(ticket.status) && <button type="submit" value="resolve" disabled={sending||internal}>Resolve and return to park</button>}</form>;
 }
 export default function SupportWorkspace(){
  const locations=useSupportLocationsQuery();
@@ -168,7 +175,7 @@ export default function SupportWorkspace(){
  {id&&<section className="sc-card sc-detail">{detail.isError?<Empty>Ticket unavailable. Refresh to try again.</Empty>:!t?<Empty>Loading ticket…</Empty>:<><div className="sc-heading"><small>{t.ticketNumber}</small><button aria-label="Close ticket" onClick={()=>go('tickets')}><FiX/></button></div><h2>{t.subject}</h2><p><span className="sc-badge">{label(t.metadata?.type)}</span> · {t.park?.legalBusinessName} · {date(t.createdAt)}</p>
  <div className="sc-issue-layout"><aside className="sc-properties"><h3>Ticket details</h3>
  <div><small>Reporter</small><strong>{t.customerName || 'Unknown'}</strong><small>{t.customerEmail}</small></div>
- <Field label="Status"><select disabled={changing} value={t.status} onChange={e=>edit({status:e.target.value})}>{Object.entries(statuses).filter(([k])=>t.metadata?.type==='enhancement'||!['planned','not_planned','under_review'].includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field><Field label="Assignee"><select disabled={changing||agents.isError||agents.isLoading} value={t.metadata?.assigneeKey||''} onChange={e=>edit({assigneeKey:e.target.value||null})}><option value="">Unassigned</option>{people.filter(a=>a.active||a.key===t.metadata?.assigneeKey).map(a=><option key={a.key} value={a.key}>{a.name}{a.active?'':' (inactive)'}</option>)}{t.assignee&&!people.some(a=>a.key===t.assignee.key)&&<option value={t.assignee.key}>{t.assignee.name}</option>}</select></Field><Field label="Priority"><select disabled={changing} value={t.priority} onChange={e=>edit({priority:e.target.value})}>{priorities.map(k=><option key={k}>{k}</option>)}</select></Field></aside><div className="sc-issue-body"><h3>Description</h3><p className="sc-preserve">{t.description}</p>{[['Module',t.category],['Steps / workaround',t.metadata?.steps],['Expected outcome',t.metadata?.expected],['Business impact',t.metadata?.impact],['Page URL',t.metadata?.pageUrl],['Reference',t.metadata?.reference]].filter(([k,v])=>v && !(k==='Page URL' && /^(null|undefined)$/i.test(v.trim()))).map(([k,v])=><div key={k}><h3>{k}</h3><p className="sc-preserve">{v}</p></div>)}{t.attachments?.some(f=>!f.supportMessageId) && <h3>Attachments</h3>}<div className="sc-files">{(t.attachments||[]).filter(f=>!f.supportMessageId).map(f=><Evidence key={f.attachmentId} file={f}/>)}</div></div></div><h3 className="sc-section-title">Conversation</h3>{(t.messages||[]).map(m=><article className={`sc-message ${m.internalNote?'private':''}`} key={m.supportMessageId}><strong>{m.metadata?.authorName||m.authorType}</strong><small>{date(m.createdAt)} · {m.internalNote?'Internal note — staff only':'Public reply'}</small><p className="sc-preserve">{m.message}</p>{(t.attachments||[]).filter(f=>f.supportMessageId===m.supportMessageId).map(f=><Evidence key={f.attachmentId} file={f}/>)}</article>)}<ReplyForm key={id} id={id} onNotice={setNotice}/><h3>Activity history</h3>{(t.metadata?.events||[]).slice().reverse().map(e=><p key={e.id} className="sc-history">{label(e.text)}<small>{e.actor} · {date(e.at)}</small></p>)}</>}</section>}</div></>}
+ <Field label="Status"><select disabled={changing||['resolved','closed'].includes(t.status)} value={t.status} onChange={e=>edit({status:e.target.value})}>{Object.entries(statuses).filter(([k])=>k===t.status||(!reviewStatuses[k]&&!['closed','resolved'].includes(k))).filter(([k])=>t.metadata?.type==='enhancement'||!['planned','not_planned','under_review'].includes(k)).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></Field><div><small>Assignee</small><strong>{t.assignee?.name || "Unassigned"}</strong></div><Field label="Priority"><select disabled={changing} value={t.priority} onChange={e=>edit({priority:e.target.value})}>{priorities.map(k=><option key={k}>{k}</option>)}</select></Field></aside><div className="sc-issue-body"><h3>Description</h3><p className="sc-preserve">{t.description}</p>{[['Module',t.category],['Steps / workaround',t.metadata?.steps],['Expected outcome',t.metadata?.expected],['Business impact',t.metadata?.impact],['Page URL',t.metadata?.pageUrl],['Reference',t.metadata?.reference]].filter(([k,v])=>v && !(k==='Page URL' && /^(null|undefined)$/i.test(v.trim()))).map(([k,v])=><div key={k}><h3>{k}</h3><p className="sc-preserve">{v}</p></div>)}{t.attachments?.some(f=>!f.supportMessageId) && <h3>Attachments</h3>}<div className="sc-files">{(t.attachments||[]).filter(f=>!f.supportMessageId).map(f=><Evidence key={f.attachmentId} file={f}/>)}</div></div></div><h3 className="sc-section-title">Conversation</h3>{(t.messages||[]).map(m=><article className={`sc-message ${m.internalNote?'private':''}`} key={m.supportMessageId}><strong>{m.metadata?.authorName||m.authorType}</strong><small>{date(m.createdAt)} · {m.internalNote?'Internal note — staff only':'Public reply'}</small><p className="sc-preserve">{m.message}</p>{(t.attachments||[]).filter(f=>f.supportMessageId===m.supportMessageId).map(f=><Evidence key={f.attachmentId} file={f}/>)}</article>)}<ReplyForm key={id} id={id} ticket={t} onNotice={setNotice}/><h3>Activity history</h3>{(t.metadata?.events||[]).slice().reverse().map(e=><p key={e.id} className="sc-history">{label(e.text)}<small>{e.actor} · {date(e.at)}</small></p>)}</>}</section>}</div></>}
  {view==='notifications'&&<section className="sc-card"><h2>Notifications</h2><p>Assignments, park requests, replies, and status updates.</p>{notifications.isError?<Empty>Could not load notifications. <button onClick={()=>notifications.refetch()}>Retry</button></Empty>:notifications.isLoading?<Empty>Loading notifications…</Empty>:!notes.length?<Empty>No notifications yet.</Empty>:notes.map(n=><article className={`sc-message ${!n.read?'unread':''}`} key={n.id}><div className="sc-heading"><strong>{n.text}</strong></div><small>{n.parkName} · {n.ticketNumber} · {date(n.createdAt)}</small><div className="sc-heading"><button onClick={()=>openNotification(n)}>Open ticket</button></div></article>)}</section>}
 
  {view==='assignees'&&<section className="sc-card">

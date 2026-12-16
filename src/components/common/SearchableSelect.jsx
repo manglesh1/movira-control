@@ -6,6 +6,7 @@ export default function SearchableSelect({
   value = "",
   options = [],
   onChange,
+  "aria-label": ariaLabel,
   placeholder = "Select option",
   searchPlaceholder = "Search...",
   emptyText = "No options found.",
@@ -154,6 +155,7 @@ export default function SearchableSelect({
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
         className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-lg border-2 border-[var(--input-border)] bg-[var(--input-bg)] px-3 py-1.5 text-left text-sm font-bold text-[var(--text-strong)] shadow-[0_2px_0_rgba(23,21,18,0.08)] transition hover:border-[var(--brand-primary-border)] focus:border-[var(--stroke-strong)] focus:outline-none focus:ring-4 focus:ring-[var(--brand-primary-soft)] disabled:pointer-events-none disabled:opacity-50 ${buttonClassName}`}
+        aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label || placeholder}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
       >

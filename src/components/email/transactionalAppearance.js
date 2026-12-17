@@ -1,4 +1,4 @@
-const DEFAULT_PRIMARY='#7220E6',DEFAULT_SECONDARY='#480D9A';
+const DEFAULT_PRIMARY='#1FAF70',DEFAULT_SECONDARY='#11784C';
 function validColor(value,fallback){
  const color=String(value||'').trim();
  if(/^#[a-f\d]{6}$/i.test(color))return color.toUpperCase();

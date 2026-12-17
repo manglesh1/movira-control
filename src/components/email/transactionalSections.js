@@ -31,7 +31,7 @@ export function createSection(kind,templateKey,id=crypto.randomUUID()) {
  const title=block('heading','heading',kind==='waiver'?'Arrive ready for your visit':'A little more to look forward to',{fontSize:22,fontWeight:700,color:'#000000',padding:{top:0,right:0,bottom:12,left:0}});
  const text=block('text','text',kind==='waiver'?'Please complete a waiver for every participant before you arrive.':'Add a helpful message for your guests.',{fontSize:14,lineHeight:'1.7',color:'#000000'});
  const href=kind==='waiver'?'{{waiverShareUrl}}':templateKey==='bookingConfirmation'?'{{ticketsUrl}}':'{{supportUrl}}';
- const button=block('button','button',kind==='waiver'?'Complete your waiver':'View details',{href,align:'left',radius:9,paddingY:12,paddingX:20,fontSize:14,fontWeight:700,backgroundColor:'#7220E6',color:'#FFFFFF',padding:{top:18,right:0,bottom:0,left:0}});
+ const button=block('button','button',kind==='waiver'?'Complete your waiver':'View details',{href,align:'left',radius:9,paddingY:12,paddingX:20,fontSize:14,fontWeight:700,backgroundColor:'#1FAF70',color:'#FFFFFF',padding:{top:18,right:0,bottom:0,left:0}});
  const blocks=kind==='divider'?[block('divider','divider','',{height:1,color:'#D1D5DB'})]:kind==='image'?[block('image','image','',{src:'',alt:'',width:520,align:'center'})]:[title,text,...(['action','waiver'].includes(kind)?[button]:[])];
  return {id:prefix,type:'section',name:sectionLibrary.find(item=>item.type===kind)?.name||'Message',layout:'1',settings:{backgroundType:'content',backgroundColor:'#FFFFFF',mobileStack:true,padding:{top:24,right:28,bottom:24,left:28}},columns:[{id:`${prefix}_column`,width:'100%',blocks}]};
 }

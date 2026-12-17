@@ -108,12 +108,12 @@
    theme). Raised above typography.css, which gives every header element the
    header text colour. */
 :root body [data-app="admin"][data-app] .a-table thead :is(.a-data-grid-th__sort, .a-data-grid-th__filtered, .a-data-grid-th__sort svg, .a-data-grid-th__filtered svg, .a-data-grid-th__sort svg *, .a-data-grid-th__filtered svg *) {
-  color: var(--brand-primary, var(--admin-accent, #7220E6));
+  color: var(--brand-primary, var(--admin-accent, #1FAF70));
 }
 :root body [data-app="admin"][data-app] .a-table thead .a-data-grid-th__sort-badge { color: #fff; }
 /* The hover sort hint and the ⋮ button too (the hint fainter). */
 :root body [data-app="admin"][data-app] .a-table thead :is(.a-data-grid-th__hint, .a-data-grid-th__hint *, .a-data-grid-th__menu-btn, .a-data-grid-th__menu-btn *) {
-  color: var(--brand-primary, var(--admin-accent, #7220E6));
+  color: var(--brand-primary, var(--admin-accent, #1FAF70));
 }
 [data-app="admin"] .a-table thead .a-data-grid-th__sort svg { width: 10px; height: 10px; }
 [data-app="admin"] .a-table thead .a-data-grid-th__sort-badge {
@@ -121,7 +121,7 @@
   height: 15px;
   padding: 0 4px;
   border-radius: 8px;
-  background: var(--brand-primary, var(--admin-accent, #7220E6));
+  background: var(--brand-primary, var(--admin-accent, #1FAF70));
   color: #fff;
   font-size: 10px;
   font-weight: 800;
@@ -131,7 +131,7 @@
 }
 /* Filtered: a filled funnel in the theme colour. */
 [data-app="admin"] .a-table thead .a-data-grid-th__filtered {
-  color: var(--brand-primary, var(--admin-accent, #7220E6));
+  color: var(--brand-primary, var(--admin-accent, #1FAF70));
 }
 [data-app="admin"] .a-table thead .a-data-grid-th__filtered .sr-only {
   position: absolute;
@@ -266,15 +266,15 @@
   text-align: left;
   cursor: pointer;
 }
-[data-app="admin"] .a-data-grid-menu__item svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
-[data-app="admin"] .a-data-grid-menu__icon { display: inline-grid; place-items: center; width: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-menu__item svg { width: 13px; height: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #1FAF70)); }
+[data-app="admin"] .a-data-grid-menu__icon { display: inline-grid; place-items: center; width: 13px; flex: 0 0 auto; color: var(--brand-primary, var(--admin-accent, #1FAF70)); }
 [data-app="admin"] .a-data-grid-menu__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-app="admin"] .a-data-grid-menu__item:hover,
 [data-app="admin"] .a-data-grid-menu__item:focus-visible {
   background: var(--brand-primary-soft, #f0eeff);
   outline: none;
 }
-[data-app="admin"] .a-data-grid-menu__item.is-current { color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-menu__item.is-current { color: var(--brand-primary, var(--admin-accent, #1FAF70)); }
 [data-app="admin"] .a-data-grid-menu__hint { margin-left: auto; color: var(--text-muted, #5f6880); font-size: 11px; font-weight: 600; }
 
 /* Active filters as removable chips in the footer. */
@@ -292,7 +292,7 @@
   max-width: 100%;
   border-radius: 999px;
   background: var(--brand-primary-soft, #f0eeff);
-  color: var(--brand-primary, var(--admin-accent, #7220E6));
+  color: var(--brand-primary, var(--admin-accent, #1FAF70));
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -331,7 +331,7 @@
 :root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chip__remove, .a-data-grid-chips__clear),
 :root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chip__remove, .a-data-grid-chips__clear):hover {
   border-color: transparent !important;
-  color: var(--brand-primary, var(--admin-accent, #7220E6)) !important;
+  color: var(--brand-primary, var(--admin-accent, #1FAF70)) !important;
 }
 :root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chips__clear),
 :root body [data-app="admin"][data-app] .a-data-grid-chips :is(.a-data-grid-chip__text, .a-data-grid-chips__clear):hover {
@@ -339,9 +339,9 @@
 }
 :root body [data-app="admin"][data-app] .a-data-grid-chips .a-data-grid-chip__remove { background: transparent !important; }
 :root body [data-app="admin"][data-app] .a-data-grid-chips .a-data-grid-chip__remove:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--brand-primary, #7220E6) 16%, transparent) !important;
+  background: color-mix(in srgb, var(--brand-primary, #1FAF70) 16%, transparent) !important;
 }
-[data-app="admin"] .a-data-grid-chips__clear { font-size: 12.5px; color: var(--brand-primary, var(--admin-accent, #7220E6)); }
+[data-app="admin"] .a-data-grid-chips__clear { font-size: 12.5px; color: var(--brand-primary, var(--admin-accent, #1FAF70)); }
 
 @media (max-width: 720px) {
   /* Small screens pan the whole table; pinning would cover it. */
@@ -419,7 +419,7 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--brand-primary-deep, var(--admin-accent-deep, #480D9A));
+  color: var(--brand-primary-deep, var(--admin-accent-deep, #11784C));
   font: inherit;
   font-weight: 800;
   text-decoration: underline;
@@ -475,7 +475,7 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
 }
 [data-app="admin"] .a-data-grid-filter-input:focus,
 [data-app="admin"] .a-data-grid-view-panel__save input:focus {
-  outline: 2px solid var(--brand-primary, #7220E6);
+  outline: 2px solid var(--brand-primary, #1FAF70);
   outline-offset: 1px;
 }
 
@@ -533,7 +533,7 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
   padding: 5px 0;
   cursor: pointer;
 }
-[data-app="admin"] .a-data-grid-view-panel__option input { margin-top: 3px; accent-color: var(--brand-primary, #7220E6); }
+[data-app="admin"] .a-data-grid-view-panel__option input { margin-top: 3px; accent-color: var(--brand-primary, #1FAF70); }
 [data-app="admin"] .a-data-grid-view-panel__option span { display: flex; flex-direction: column; gap: 1px; }
 [data-app="admin"] .a-data-grid-view-panel__option small { color: var(--text-muted, #5f6880); font-size: 12px; }
 [data-app="admin"] .a-data-grid-view-panel__links { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -574,8 +574,8 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
 [data-app="admin"] .a-data-grid-view-panel__update { width: 100%; margin-bottom: 8px; }
 [data-app="admin"] .a-data-grid-view-panel__save { display: flex; gap: 6px; }
 [data-app="admin"] .a-data-grid-view-btn.has-view {
-  border-color: var(--brand-primary, #7220E6);
-  color: var(--brand-primary-deep, #480D9A);
+  border-color: var(--brand-primary, #1FAF70);
+  color: var(--brand-primary-deep, #11784C);
 }
 
 /* Cancelled rows: greyed out, not struck through (the status pill says
@@ -597,8 +597,8 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
 /* Column reordering: drag a header; a bar shows where it will land. */
 [data-app="admin"] .a-table thead th.a-data-grid-th.is-draggable { cursor: grab; }
 [data-app="admin"] .a-table thead th.a-data-grid-th.is-dragging { opacity: 0.45; }
-[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-before { box-shadow: inset 3px 0 0 var(--brand-primary, #7220E6); }
-[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-after { box-shadow: inset -3px 0 0 var(--brand-primary, #7220E6); }
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-before { box-shadow: inset 3px 0 0 var(--brand-primary, #1FAF70); }
+[data-app="admin"] .a-table thead th.a-data-grid-th.is-drop-after { box-shadow: inset -3px 0 0 var(--brand-primary, #1FAF70); }
 [data-app="admin"] .a-data-grid-move { display: inline-flex; gap: 2px; margin-left: auto; }
 [data-app="admin"] .a-data-grid-move__btn {
   width: 24px;
@@ -645,7 +645,7 @@ body.a-data-grid-resizing * { cursor: col-resize !important; user-select: none !
   cursor: pointer;
 }
 .a-data-grid-group-toggle:disabled { cursor: default; }
-.a-data-grid-group-toggle:focus-visible { outline: 2px solid var(--brand-primary, #7220E6); outline-offset: -2px; }
+.a-data-grid-group-toggle:focus-visible { outline: 2px solid var(--brand-primary, #1FAF70); outline-offset: -2px; }
 .a-data-grid-group-row.is-warning .a-data-grid-group-label { color: var(--brand-warning-dark, #8a5a00); }
 .a-data-grid-group-row.is-muted .a-data-grid-group-label { color: var(--text-muted, #6b7285); }
 .a-data-grid-group-summary {

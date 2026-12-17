@@ -3,8 +3,8 @@
 :root {
   color-scheme: light;
 
-  --brand-primary: #7220E6;
-  --brand-primary-deep: #480D9A;
+  --brand-primary: #1FAF70;
+  --brand-primary-deep: #11784C;
   --brand-secondary: #ffce1f;
 
   --surface-app: #f6f7fb;
@@ -81,7 +81,7 @@ body {
 [data-app="admin"] button.bg-violet-600,
 [data-app="admin"] a.bg-violet-600 {
   background: var(--brand-primary) !important;
-  color: #ffffff !important;
+  color: #18231E !important;
   border: 2px solid var(--stroke-strong) !important;
   box-shadow: 0 5px 0 var(--brand-primary-deep) !important;
   border-radius: 10px !important;
@@ -275,9 +275,9 @@ body {
 }
 
 :root[data-theme="dark"] [data-app="admin"] .control-form-section-header {
-  background: linear-gradient(90deg, rgba(114, 32, 230, 0.16), #151E31 72%);
+  background: linear-gradient(90deg, rgba(31, 175, 112, 0.16), #151E31 72%);
 }
 
 :root[data-theme="dark"] [data-app="admin"] .control-owner-summary {
-  background: rgba(114, 32, 230, 0.12);
+  background: rgba(31, 175, 112, 0.12);
 }

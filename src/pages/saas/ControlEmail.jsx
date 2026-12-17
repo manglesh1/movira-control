@@ -25,7 +25,7 @@ const staffFlows = [
 ];
 const panel = "rounded-xl border border-slate-200 bg-[var(--surface-panel)] p-4";
 const field = "w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2";
-const primary = "rounded-lg bg-[#7220e6] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
+const primary = "rounded-lg bg-[#1faf70] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-50";
 const errorMessage = (error) => {
   const message = error?.data?.message || error?.data?.error;

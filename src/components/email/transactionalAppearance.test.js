@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolveAppearanceColors,updateAppearance} from './transactionalAppearance.js';
 test('palette follows resolved white-label branding and ignores the retired template toggle',()=>{
- assert.equal(resolveAppearanceColors({},{}).emailBrandPrimaryColor,'#7220E6');
+ assert.equal(resolveAppearanceColors({},{}).emailBrandPrimaryColor,'#1FAF70');
  const brand={primaryColor:'#123456',secondaryColor:'#FEDCBA'};
  assert.equal(resolveAppearanceColors({},brand).emailBrandPrimaryColor,'#123456');
  assert.equal(resolveAppearanceColors({useLocationColors:true},brand).emailBrandPrimaryColor,'#123456');

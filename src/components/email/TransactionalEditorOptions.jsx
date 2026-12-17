@@ -7,7 +7,7 @@ export default function TransactionalEditorOptions({value,onChange,status,advanc
  const trigger=useRef(null),menu=useRef(null),id=useId();
  useLayoutEffect(()=>{
   if(!open)return;
-  const place=()=>{const rect=trigger.current.getBoundingClientRect(),theme=getComputedStyle(trigger.current),height=menu.current?.offsetHeight||170;setPosition({top:rect.bottom+height+8>window.innerHeight?Math.max(8,rect.top-height-8):rect.bottom+8,left:Math.max(8,Math.min(rect.right-260,window.innerWidth-268)),'--txn-option-accent':theme.getPropertyValue('--admin-accent').trim()||'#7220e6','--txn-option-soft':theme.getPropertyValue('--crm-action-soft').trim()||theme.getPropertyValue('--admin-active-soft').trim()||'#f3edfc'});};
+  const place=()=>{const rect=trigger.current.getBoundingClientRect(),theme=getComputedStyle(trigger.current),height=menu.current?.offsetHeight||170;setPosition({top:rect.bottom+height+8>window.innerHeight?Math.max(8,rect.top-height-8):rect.bottom+8,left:Math.max(8,Math.min(rect.right-260,window.innerWidth-268)),'--txn-option-accent':theme.getPropertyValue('--admin-accent').trim()||'#1faf70','--txn-option-soft':theme.getPropertyValue('--crm-action-soft').trim()||theme.getPropertyValue('--admin-active-soft').trim()||'#f3edfc'});};
   place();menu.current?.querySelector('[aria-checked="true"]')?.focus();
   const outside=event=>{if(!trigger.current?.contains(event.target)&&!menu.current?.contains(event.target))setOpen(false);};
   const escape=event=>{if(event.key==='Escape'){event.preventDefault();setOpen(false);trigger.current?.focus();}};

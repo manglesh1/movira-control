@@ -9,7 +9,7 @@
 //   DELETE /payments/config/readers/:terminalId
 //   POST   /pos/devices                           (create a Terminal/till)
 //   POST   /pos/devices/:id/regenerate-pairing-code
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRef, useState } from "react";
 import { appConfirm } from "../../services/appDialog";
 import {
   FiCpu,
@@ -20,261 +20,181 @@ import {
   FiCreditCard,
   FiRefreshCw,
   FiAlertTriangle,
-  FiCheckCircle,
 } from "react-icons/fi";
 import { api } from "../api";
 import { Button, Input, Spinner, Badge } from "./ui";
-import { PanelShimmer } from "../../components/Shimmer";
+import TerminalNameEditor from "./TerminalNameEditor";
 
-export default function LegacyPosCardTree({ locationId }) {
-  const [tree, setTree] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await api.getPosTree(locationId);
-      setTree(data);
-    } catch (err) {
-      setError(err?.message || "Could not load terminals.");
-    } finally {
-      setLoading(false);
-    }
-  }, [locationId]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const enrollment = tree?.enrollment; // "cloud-readers" (Stripe) | "tid-per-till" (Nuvei)
-  const provider = tree?.provider;
+export default function LegacyPosCardTree({ locationId, tree, busy, error, run, renameTerminal }) {
+  const { enrollment, provider, routed, terminals = [] } = tree;
   const supported = enrollment === "cloud-readers" || enrollment === "tid-per-till";
-
-  async function run(fn) {
-    setBusy(true);
-    setError("");
-    try {
-      await fn();
-      await load();
-      return true;
-    } catch (err) {
-      setError(err?.message || "Action failed.");
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [addingTerminal, setAddingTerminal] = useState(false);
 
   return (
-    <div className="rounded-2xl border border-[var(--stroke-soft)] bg-[var(--surface-panel)] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-[var(--text-strong)] font-display font-bold">
-            <FiCreditCard /> Card terminals
-          </div>
-          <div className="text-xs text-[var(--text-muted)] mt-0.5">
-            Each <strong>terminal</strong> (till) has one or more <strong>card readers</strong>; one is the
-            default used for charges.
-            {provider && (
-              <>
-                {" "}
-                This venue's POS routes through <strong>{provider}</strong>
-                {enrollment === "tid-per-till"
-                  ? " — add each reader by its Nuvei Terminal ID (TID)."
-                  : enrollment === "cloud-readers"
-                  ? " — readers register with the provider."
-                  : ""}
-              </>
-            )}
+    <section className="control-terminal-panel" aria-labelledby="control-terminals-heading">
+      <header className="control-reader-header">
+        <div className="control-terminal-heading">
+          <span className="control-terminal-icon"><FiCreditCard aria-hidden="true" /></span>
+          <div>
+            <h3 id="control-terminals-heading">Card terminals</h3>
+            <span>{terminals.length} {terminals.length === 1 ? "terminal" : "terminals"}{provider ? ` · ${provider === "nuvei" ? "Nuvei" : provider}` : ""}</span>
           </div>
         </div>
-        {!loading && !error && tree?.routed && supported ? (
-          <AddTerminal locationId={locationId} busy={busy} onDone={() => load()} setError={setError} />
-        ) : null}
-      </div>
+        {routed && supported && (
+          <Button type="button" size="sm" onClick={() => setAddingTerminal(true)} disabled={busy || addingTerminal} aria-expanded={addingTerminal}>
+            <FiPlus aria-hidden="true" /> Add terminal
+          </Button>
+        )}
+      </header>
 
-      {error && (
-        <div className="mt-3 flex items-start gap-2 text-sm text-[var(--err)] bg-red-50 rounded-lg p-2.5">
-          <FiAlertTriangle className="mt-0.5 shrink-0" />
-          <span>{error}</span>
-        </div>
+      {error && <p role="alert" className="control-terminal-alert control-reader-error"><FiAlertTriangle aria-hidden="true" />{error}</p>}
+
+      {addingTerminal && routed && supported && (
+        <AddTerminal locationId={locationId} busy={busy} run={run} onClose={() => setAddingTerminal(false)} />
       )}
 
-      {loading ? (
-        <PanelShimmer rows={3} className="mt-4" />
-      ) : !tree?.routed ? (
-        <div className="mt-4 text-sm text-amber-800 bg-amber-50 rounded-lg p-3 flex items-start gap-2">
-          <FiAlertTriangle className="mt-0.5 shrink-0 text-amber-600" />
-          <span>
-            POS isn't routed to a card provider for this venue yet. Route the <strong>POS</strong> channel
-            first, then add terminals + readers here.
-          </span>
-        </div>
+      {!routed ? (
+        <p className="control-terminal-alert"><FiAlertTriangle aria-hidden="true" /> Configure a POS payment route before adding card terminals.</p>
       ) : !supported ? (
-        <div className="mt-4 text-sm text-[var(--text-muted)] italic">
-          {provider || "This provider"} has no card-present support.
-        </div>
-      ) : (tree.terminals || []).length === 0 ? (
-        <div className="mt-4 text-sm text-[var(--text-muted)] italic">
-          No terminals yet. Add a terminal (till), then attach its card reader.
-        </div>
+        <p className="control-terminal-alert">{provider || "This provider"} has no card-present support.</p>
+      ) : terminals.length === 0 ? (
+        <p className="control-terminal-alert">Add a terminal, then attach its card reader.</p>
       ) : (
-        <div className="mt-4 space-y-3">
-          {tree.terminals.map((t) => (
-            <TerminalRow
-              key={t.posDeviceId}
-              locationId={locationId}
-              terminal={t}
-              enrollment={enrollment}
-              busy={busy}
-              run={run}
-            />
+        <div className="control-terminal-list">
+          {terminals.map(terminal => (
+            <TerminalRow key={terminal.posDeviceId} locationId={locationId} terminal={terminal}
+              enrollment={enrollment} busy={busy} run={run} renameTerminal={renameTerminal} />
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
-function AddTerminal({ locationId, busy, onDone, setError }) {
-  const [open, setOpen] = useState(false);
+function AddTerminal({ locationId, busy, run, onClose }) {
   const [name, setName] = useState("");
-  const [saving, setSaving] = useState(false);
 
-  async function save() {
-    if (!name.trim()) return;
-    setSaving(true);
-    setError("");
-    try {
-      await api.createTerminal({ locationId: locationId, name: name.trim() });
-      setName("");
-      setOpen(false);
-      onDone();
-    } catch (err) {
-      setError(err?.message || "Could not create the terminal.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (!open) {
-    return (
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} disabled={busy}>
-        <FiPlus /> Add terminal
-      </Button>
-    );
-  }
   return (
-    <div className="flex items-center gap-2">
-      <Input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="Terminal name (e.g. Front Desk 1)"
-        autoFocus
-      />
-      <Button size="sm" onClick={save} disabled={saving || !name.trim()}>
-        {saving ? <Spinner /> : "Create"}
-      </Button>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-        Cancel
-      </Button>
-    </div>
+    <form className="control-terminal-name-form" onSubmit={async event => {
+      event.preventDefault();
+      if (!name.trim() || busy) return;
+      if (await run(() => api.createTerminal({ locationId, name: name.trim() }))) onClose();
+    }}>
+      <label>Terminal name
+        <Input value={name} onChange={event => setName(event.target.value)} placeholder="Front desk"
+          autoFocus required maxLength={120} disabled={busy} />
+      </label>
+      <div className="control-terminal-actions">
+        <Button type="submit" size="sm" disabled={busy || !name.trim()}>Create terminal</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>Cancel</Button>
+      </div>
+    </form>
   );
 }
 
-function TerminalRow({ locationId, terminal, enrollment, busy, run }) {
+function TerminalRow({ locationId, terminal, enrollment, busy, run, renameTerminal }) {
   const readers = terminal.readers || [];
   const [editingReader, setEditingReader] = useState(null);
+
   return (
-    <div className="rounded-xl border border-[var(--stroke-soft)] p-3">
-      <div className="flex items-center gap-2">
-        <FiCpu className="text-[var(--brand-primary-deep)]" />
-        <div className="flex-1 min-w-0">
-          <div className="font-semibold text-[var(--text-strong)] truncate">{terminal.name}</div>
-          <div className="text-[11px] text-[var(--text-muted)]">
-            Terminal #{terminal.posDeviceId}
-            {terminal.pairingCode ? (
-              <>
-                {" · "}
-                pairing code <code className="font-mono">{terminal.pairingCode}</code>
-              </>
-            ) : (
-              " · paired"
-            )}
+    <article className="control-terminal-card">
+      <div className="control-terminal-card-header">
+        <div className="control-terminal-heading">
+          <span className="control-terminal-icon"><FiCpu aria-hidden="true" /></span>
+          <div>
+            <h4>{terminal.name}</h4>
+            <div className="control-terminal-meta">
+              <span>Terminal #{terminal.posDeviceId}</span>
+              {terminal.pairingCode && <span>Pairing code <code>{terminal.pairingCode}</code></span>}
+              <Badge tone={terminal.isActive === false ? "neutral" : "green"}>{terminal.isActive === false ? "Inactive" : "Active"}</Badge>
+            </div>
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          title="Regenerate pairing code"
-          disabled={busy}
-          onClick={() => run(() => api.regenerateTerminalPairing(terminal.posDeviceId, locationId))}
-        >
-          <FiRefreshCw />
-        </Button>
+        <TerminalNameEditor name={terminal.name} disabled={busy} onSave={name => renameTerminal(terminal, name)}>
+          <Button type="button" variant="outline" size="sm" disabled={busy || readers.some(reader => reader.busy)}
+            onClick={async () => {
+              const isActive = terminal.isActive === false;
+              if (isActive || await appConfirm({ title: "Deactivate POS terminal?", message: "This terminal will need to be paired again before staff can use it.", confirmLabel: "Deactivate terminal" })) {
+                await run(() => api.updateTerminal(terminal.posDeviceId, { locationId, isActive }));
+              }
+            }}>
+            {terminal.isActive === false ? "Activate" : "Deactivate"}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" title="Regenerate pairing code" aria-label={`Regenerate pairing code for ${terminal.name}`}
+            disabled={busy} onClick={() => run(() => api.regenerateTerminalPairing(terminal.posDeviceId, locationId))}>
+            <FiRefreshCw aria-hidden="true" />
+          </Button>
+        </TerminalNameEditor>
       </div>
 
-      <div className="mt-2 pl-6 space-y-1.5">
-        {readers.length === 0 ? (
-          <div className="text-xs text-[var(--text-muted)] italic">No reader attached yet.</div>
-        ) : (
-          readers.map((r) => (
-            <div key={r.terminalId} className="flex items-center gap-2 text-sm">
-              <FiCreditCard className="text-[var(--text-muted)] shrink-0" />
-              <span className="font-medium text-[var(--text-base)] truncate">{r.displayName}</span>
-              <code className="font-mono text-[11px] text-[var(--text-muted)] truncate">
-                {r.providerTerminalId}
-                {r.registerId ? ` · ${r.registerId}` : ""}
-                {r.model ? ` · ${r.model}` : ""}
-                {r.serialNumber ? ` · ${r.serialNumber}` : ""}
-              </code>
-              {r.simulated && <Badge tone="blue">Simulator</Badge>}
-              {r.isDefault ? (
-                <Badge tone="brand">
-                  <FiStar size={10} /> Default
-                </Badge>
-              ) : null}
-              <Badge tone={r.status === "online" ? "green" : "neutral"}>{r.status}</Badge>
-              <div className="ml-auto flex items-center gap-1">
-                <Button type="button" variant="outline" size="sm" title="Edit reader"
-                  aria-label={`Edit ${r.displayName}`} disabled={busy || r.busy}
-                  onClick={() => setEditingReader(r)}><FiEdit2 /> Edit</Button>
-                {!r.isDefault && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    title="Make default"
-                    disabled={busy}
-                    onClick={() => run(() => api.updateReader(r.terminalId, { locationId, makeDefault: true }))}
-                  >
-                    <FiStar />
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  title="Remove reader"
-                  disabled={busy}
-                  onClick={async () => {
-                    if (await appConfirm({ title: `Remove reader "${r.displayName}"?`, message: "This reader will no longer be available for payments.", confirmLabel: "Remove" })) {
-                      run(() => api.removeReaderRow(r.terminalId, locationId));
-                    }
-                  }}
-                >
-                  <FiTrash2 className="text-[var(--err)]" />
-                </Button>
-              </div>
+      <div className="control-terminal-readers">
+        <div className="control-terminal-reader-summary">
+          <span>{readers.length ? `${readers.length} ${readers.length === 1 ? "card reader" : "card readers"}` : "No card reader attached"}</span>
+          <AddReader locationId={locationId} terminal={terminal} enrollment={enrollment} busy={busy} run={run} />
+        </div>
+        {readers.length > 0 && (
+          <>
+            <div className="control-terminal-reader-columns" aria-hidden="true">
+              <span>Reader</span><span>Serial number</span><span>Status</span><span>Actions</span>
             </div>
-          ))
+            {readers.map(reader => {
+              const active = reader.isActive !== false;
+              const removeBlocked = reader.deleteBlockedReason ||
+                (reader.busy ? "Resolve the pending payment first." : active && terminal.isActive !== false ? "Deactivate this reader before removing it." : "");
+              return (
+                <div key={reader.terminalId} className="control-terminal-reader-line">
+                  <div className="control-terminal-reader-name">
+                    <FiCreditCard aria-hidden="true" />
+                    <div>
+                      <strong>{reader.displayName}</strong>
+                      <small>{[reader.model, reader.providerTerminalId && `TID ${reader.providerTerminalId}`, reader.registerId].filter(Boolean).join(" · ")}</small>
+                    </div>
+                  </div>
+                  <div className="control-terminal-reader-serial">
+                    <span className="control-terminal-mobile-label">Serial</span>
+                    <code>{reader.serialNumber || "Missing serial number"}</code>
+                  </div>
+                  <div className="control-terminal-reader-status">
+                    <Badge tone={active ? "green" : "neutral"}>{active ? "Active" : "Inactive"}</Badge>
+                    {reader.isDefault && <Badge tone="brand"><FiStar aria-hidden="true" /> Default</Badge>}
+                    {reader.simulated && <Badge tone="blue">Simulator</Badge>}
+                    {reader.busy && <Badge tone="amber">Payment pending</Badge>}
+                  </div>
+                  <div className="control-terminal-reader-actions">
+                    <Button type="button" variant="outline" size="sm" aria-label={`Edit reader ${reader.displayName}`} disabled={busy || reader.busy}
+                      onClick={() => setEditingReader(reader)}><FiEdit2 aria-hidden="true" /> Edit</Button>
+                    <Button type="button" variant="ghost" size="sm" disabled={busy || reader.busy} onClick={async () => {
+                      if (!active || await appConfirm({
+                        title: "Deactivate card reader?",
+                        message: `${reader.displayName} will stop accepting new payments. Choose another default if this POS uses it.`,
+                        confirmLabel: "Deactivate reader",
+                      })) await run(() => api.updateReader(reader.terminalId, { locationId, isActive: !active }));
+                    }}>{active ? "Deactivate" : "Activate"}</Button>
+                    {!reader.isDefault && <Button type="button" variant="ghost" size="sm" title="Make default"
+                      aria-label={`Make ${reader.displayName} the default reader`} disabled={busy || reader.busy || !active}
+                      onClick={() => run(() => api.updateReader(reader.terminalId, { locationId, makeDefault: true }))}>
+                      <FiStar aria-hidden="true" />
+                    </Button>}
+                    <Button type="button" variant="ghost" size="sm" title={removeBlocked || "Remove reader"}
+                      aria-label={`Remove reader ${reader.displayName}`} disabled={busy || Boolean(removeBlocked)}
+                      onClick={async () => {
+                        if (await appConfirm({ title: `Remove reader "${reader.displayName}"?`, message: "This reader will no longer be available for payments.", confirmLabel: "Remove" })) {
+                          await run(() => api.removeReaderRow(reader.terminalId, locationId));
+                        }
+                      }}>
+                      <FiTrash2 aria-hidden="true" className="text-[var(--err)]" />
+                    </Button>
+                    {removeBlocked && <small className="control-terminal-reader-lock">{removeBlocked}</small>}
+                  </div>
+                </div>
+              );
+            })}
+          </>
         )}
         {editingReader && <EditReader key={editingReader.terminalId} reader={editingReader} locationId={locationId}
           isNuvei={enrollment === "tid-per-till"} busy={busy} run={run} onClose={() => setEditingReader(null)} />}
-        <AddReader locationId={locationId} terminal={terminal} enrollment={enrollment} busy={busy} run={run} />
       </div>
-    </div>
+    </article>
   );
 }
 
@@ -289,26 +209,27 @@ function AddReader({ locationId, terminal, enrollment, busy, run }) {
   const [registerId, setRegisterId] = useState("");
   const [authKey, setAuthKey] = useState("");
   const [code, setCode] = useState("");
+  const nameInput = useRef(null);
   const isNuvei = enrollment === "tid-per-till";
 
   // Nuvei's provider sandbox simulator is enrolled exactly like hardware: it
   // needs the Nuvei-issued TID, Register ID and Register Auth Key. The removed
   // AeroSports emulator must not be offered as a credential-free shortcut.
   const authKeyValid = !authKey.trim() || UUID_RE.test(authKey.trim());
-  const canSave = useMemo(() => {
-    if (isNuvei) return tid.trim() && registerId.trim() && authKey.trim() && authKeyValid;
-    return code.trim();
-  }, [isNuvei, tid, registerId, authKey, authKeyValid, code]);
+  const canSave = label.trim() && serialNumber.trim() && (isNuvei
+    ? tid.trim() && registerId.trim() && authKey.trim() && authKeyValid
+    : code.trim());
 
-  async function add() {
-    await run(() =>
+  async function add(keepOpen) {
+    if (!canSave || busy) return;
+    const saved = await run(() =>
       api.addReader({
         locationId: locationId,
         posDeviceId: terminal.posDeviceId,
-        label: label.trim() || undefined,
+        label: label.trim(),
         model: model.trim() || undefined,
-        serialNumber: serialNumber.trim() || undefined,
-        makeDefault: (terminal.readers || []).length === 0, // first reader = default
+        serialNumber: serialNumber.trim(),
+        makeDefault: !(terminal.readers || []).some(reader => reader.isDefault && reader.isActive !== false),
         deviceKind: "real",
         providerTerminalId: isNuvei && tid.trim() ? tid.trim() : undefined,
         registerId: isNuvei && registerId.trim() ? registerId.trim() : undefined,
@@ -316,6 +237,7 @@ function AddReader({ locationId, terminal, enrollment, busy, run }) {
         registrationCode: !isNuvei && code.trim() ? code.trim() : undefined,
       })
     );
+    if (!saved) return;
     setLabel("");
     setModel("");
     setSerialNumber("");
@@ -323,14 +245,15 @@ function AddReader({ locationId, terminal, enrollment, busy, run }) {
     setRegisterId("");
     setAuthKey("");
     setCode("");
-    setOpen(false);
+    setOpen(keepOpen);
+    if (keepOpen) requestAnimationFrame(() => nameInput.current?.focus());
   }
 
   if (!open) {
     return (
       <button
         type="button"
-        className="text-xs font-semibold text-[var(--brand-primary-deep)] inline-flex items-center gap-1 hover:underline mt-1"
+        className="control-terminal-add-reader"
         onClick={() => setOpen(true)}
         disabled={busy}
       >
@@ -339,65 +262,31 @@ function AddReader({ locationId, terminal, enrollment, busy, run }) {
     );
   }
   return (
-    <div className="mt-2 rounded-lg bg-[var(--surface-muted)]/60 p-2.5 space-y-2">
-      <div>
-        <div className="text-[11px] text-[var(--text-muted)] mt-1">
-          {isNuvei
-            ? "Enter Nuvei-issued TID, Register ID and Register Auth Key. The same fields are required for Nuvei's sandbox terminal simulator."
-            : "Enter the Stripe reader's pairing/registration code."}
-        </div>
+    <form className="control-terminal-reader-form" onSubmit={event => {
+      event.preventDefault();
+      add(event.nativeEvent.submitter?.value === "another");
+    }}>
+      <div className="control-terminal-reader-fields">
+        <label>Reader name<Input ref={nameInput} autoFocus required disabled={busy} maxLength={120} value={label} onChange={event => setLabel(event.target.value)} /></label>
+        <label>Serial number<Input required disabled={busy} maxLength={120} value={serialNumber} onChange={event => setSerialNumber(event.target.value)} /></label>
+        <label>Model <span>(optional)</span><Input disabled={busy} maxLength={120} value={model} onChange={event => setModel(event.target.value)} /></label>
+        {isNuvei ? (
+          <>
+            <label>Terminal ID (TID)<Input required disabled={busy} maxLength={120} value={tid} onChange={event => setTid(event.target.value)} /></label>
+            <label>Register ID<Input required disabled={busy} maxLength={120} value={registerId} onChange={event => setRegisterId(event.target.value)} /></label>
+            <label>Register Auth Key<Input required disabled={busy} type="password" autoComplete="new-password" value={authKey}
+              aria-invalid={!authKeyValid} onChange={event => setAuthKey(event.target.value)} /></label>
+          </>
+        ) : <label>Stripe registration code<Input required disabled={busy} value={code} onChange={event => setCode(event.target.value)} /></label>}
       </div>
-
-      <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Reader label (optional)" />
-      <Input aria-label="Reader model" maxLength={120} value={model} onChange={(e) => setModel(e.target.value)} placeholder="Model (optional)" />
-      <Input aria-label="Reader serial number" maxLength={120} value={serialNumber} onChange={(e) => setSerialNumber(e.target.value)} placeholder="Serial number (optional)" />
-
-      {isNuvei && (
-        <>
-          <Input
-            value={tid}
-            onChange={(e) => setTid(e.target.value)}
-            placeholder="Terminal ID (TID) — e.g. AeroSportsTerm2"
-          />
-          <Input
-            value={registerId}
-            onChange={(e) => setRegisterId(e.target.value)}
-            placeholder="Register ID — e.g. AeroSportsReg1"
-          />
-          <Input
-            type="password"
-            value={authKey}
-            onChange={(e) => setAuthKey(e.target.value)}
-            placeholder="Register Auth Key (UUID) — NOT the Terminal Auth Key"
-          />
-          <div className="text-[11px] text-[var(--text-muted)]">
-            Use the <strong>Register</strong> auth key (for the POS/register). The <strong>Terminal</strong> auth key goes in the pin-pad, not here.
-          </div>
-          {!authKeyValid && (
-            <div className="text-[11px] text-[var(--err)]">
-              Register Auth Key must be the UUID supplied by Nuvei.
-            </div>
-          )}
-        </>
-      )}
-
-      {!isNuvei && (
-        <Input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Stripe reader registration/pairing code"
-        />
-      )}
-
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={add} disabled={busy || !canSave}>
-          {busy ? <Spinner /> : <><FiCheckCircle /> Add reader</>}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-          Cancel
-        </Button>
+      {isNuvei && <p className="control-reader-connectivity-note">Use the Nuvei Register Auth Key for the POS. The Terminal Auth Key belongs on the card reader.</p>}
+      {!authKeyValid && <p role="alert" className="control-reader-error">Enter the complete Register Auth Key UUID.</p>}
+      <div className="control-terminal-actions">
+        <Button type="submit" size="sm" disabled={busy || !canSave}>{busy ? <Spinner /> : "Save reader"}</Button>
+        <Button type="submit" variant="outline" size="sm" value="another" disabled={busy || !canSave}>Save &amp; add another</Button>
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</Button>
       </div>
-    </div>
+    </form>
   );
 }
 
@@ -407,7 +296,7 @@ function EditReader({ reader, locationId, isNuvei, busy, run, onClose }) {
     registerId: reader.registerId || "", registerAuthKey: "" });
   const set = (field, value) => setDraft(current => ({ ...current, [field]: value }));
   const keyValid = !draft.registerAuthKey.trim() || UUID_RE.test(draft.registerAuthKey.trim());
-  const valid = draft.displayName.trim() && (!isNuvei || (draft.providerTerminalId.trim() && draft.registerId.trim() && keyValid));
+  const valid = draft.displayName.trim() && draft.serialNumber.trim() && (!isNuvei || (draft.providerTerminalId.trim() && draft.registerId.trim() && keyValid));
   async function save(event) {
     event.preventDefault();
     if (!valid || busy) return;
@@ -419,12 +308,12 @@ function EditReader({ reader, locationId, isNuvei, busy, run, onClose }) {
     }
     if (await run(() => api.updateReader(reader.terminalId, body))) onClose();
   }
-  return <form onSubmit={save} aria-label={`Edit reader ${reader.displayName}`} className="mt-3 rounded-xl border border-[var(--stroke-soft)] bg-[var(--surface-muted)] p-3 space-y-3">
+  return <form onSubmit={save} aria-label={`Edit reader ${reader.displayName}`} className="control-terminal-reader-form">
     <h4 className="font-semibold">Edit reader</h4>
-    <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-2">
+    <fieldset disabled={busy} className="control-terminal-reader-fields">
       <label>Reader name<Input required maxLength={120} value={draft.displayName} onChange={event => set("displayName", event.target.value)} /></label>
       <label>Model<Input maxLength={120} value={draft.model} onChange={event => set("model", event.target.value)} /></label>
-      <label>Serial number<Input maxLength={120} value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label>
+      <label>Serial number<Input required maxLength={120} value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label>
       {isNuvei && <>
         <label>Terminal ID (TID)<Input required maxLength={120} value={draft.providerTerminalId} onChange={event => set("providerTerminalId", event.target.value)} /></label>
         <label>Register ID<Input required maxLength={120} value={draft.registerId} onChange={event => set("registerId", event.target.value)} /></label>

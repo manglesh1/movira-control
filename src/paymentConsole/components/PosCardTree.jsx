@@ -6,13 +6,14 @@ import { Button, Input, Badge } from "./ui";
 import { appConfirm } from "../../services/appDialog";
 import "./PosCardTree.css";
 import LegacyPosCardTree from "./LegacyPosCardTree";
+import TerminalNameEditor from "./TerminalNameEditor";
 
 const emptyDraft = { label: "", model: "", serialNumber: "", providerTerminalId: "", registerId: "", registerAuthKey: "", registrationCode: "", bridgeEndpoint: "", bridgeAuthToken: "" };
 
 function TerminalCloudSettings({ gateway, disabled, onSave }) {
   const [mid, setMid] = useState(gateway.terminalMid || "");
   const [url, setUrl] = useState(gateway.terminalCloudUrl || "");
-  const changed = mid.trim() !== gateway.terminalMid || url.trim() !== gateway.terminalCloudUrl;
+  const changed = mid.trim() !== (gateway.terminalMid || "") || url.trim() !== (gateway.terminalCloudUrl || "");
   return <form className="control-reader-cloud" onSubmit={async event => {
     event.preventDefault();
     if (disabled || !changed) return;
@@ -21,8 +22,15 @@ function TerminalCloudSettings({ gateway, disabled, onSave }) {
       confirmLabel: "Update shared gateway" })) return;
     await onSave({ terminalMid: mid.trim(), terminalCloudUrl: url.trim() });
   }}>
-    <header className="control-reader-header"><h3>Nuvei terminal cloud</h3>
-      <span>{gateway.mode} · {gateway.locationId == null ? "Organization gateway" : "Park gateway"} · #{gateway.credentialId} · {gateway.status}</span>
+    <header className="control-reader-header">
+      <div className="control-terminal-heading">
+        <span className="control-terminal-icon"><FiCreditCard aria-hidden="true" /></span>
+        <div><h3>Nuvei terminal cloud</h3><span>{gateway.locationId == null ? "Organization gateway" : "Park gateway"} · #{gateway.credentialId}</span></div>
+      </div>
+      <div className="control-reader-actions">
+        <Badge tone="neutral">{gateway.mode}</Badge>
+        <Badge tone={gateway.status === "active" ? "green" : "neutral"}>{gateway.status}</Badge>
+      </div>
     </header>
     <fieldset disabled={disabled} className="control-reader-cloud-fields">
       <label>In-person MID<Input required maxLength={120} value={mid} onChange={event => setMid(event.target.value)} autoComplete="off" /></label>
@@ -94,7 +102,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     busyRef.current = true;
     setBusy(true); setError("");
     try { await action(); await load(); return true; }
-    catch (err) { setError(err.message || "Could not save reader settings."); return false; }
+    catch (err) { setError(err.message || "Could not save terminal settings."); return false; }
     finally { busyRef.current = false; setBusy(false); }
   }
   const readers = tree?.readers || [];
@@ -105,6 +113,13 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
   const supported = ["tid-per-till", "cloud-readers"].includes(tree?.enrollment);
   const gateway = tree?.terminalGateway;
   const legacyTree = tree && !Array.isArray(tree.readers);
+  const renameTerminal = (terminal, name) => run(async () => {
+    await api.updateTerminal(terminal.posDeviceId, { locationId, name });
+    setTree(current => ({
+      ...current,
+      terminals: current.terminals.map(item => item.posDeviceId === terminal.posDeviceId ? { ...item, name } : item),
+    }));
+  });
   const stationFor = reader => stations.find(station => Number(station.posDeviceId) === Number(reader.posDeviceId));
   const identity = reader => [reader.model, reader.serialNumber || reader.providerTerminalId].filter(Boolean).join(" / ");
   const selectionLabel = reader => `${reader.displayName} · ${reader.serialNumber ? `Sl. no. ${reader.serialNumber}` : `Terminal ID ${reader.providerTerminalId || "not set"}`}`;
@@ -159,6 +174,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     event.preventDefault();
     if (canCheck && !readerCheck?.ok) return;
     const body = readerBody();
+    if (!body.serialNumber) return;
     const saved = await run(() => editing === "new"
       ? api.addReader({ locationId, ...body })
       : api.updateReader(editing.terminalId, { locationId, ...body, displayName: body.label }));
@@ -199,8 +215,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
         return saved;
       }} />}
     {gatewayNotice && <p role="status">{gatewayNotice}</p>}
-    {legacyTree && error && <p role="alert" className="control-reader-error">{error}</p>}
-    {legacyTree ? <LegacyPosCardTree locationId={locationId} /> : <>
+    {legacyTree ? <LegacyPosCardTree locationId={locationId} tree={tree} busy={busy || loading} error={error} run={run} renameTerminal={renameTerminal} /> : <>
     <header className="control-reader-header">
       <div><h3>Park card readers</h3><span>{readers.length} registered · {readers.filter(reader => reader.posDeviceId != null).length} assigned {tree?.mode ? `· ${tree.mode}` : ""}</span></div>
       <div className="control-reader-actions">
@@ -301,15 +316,17 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
             }}>
             <option value="">Select unassigned reader</option>
             {readers.filter(reader => reader.posDeviceId == null || reader === assigned).map(reader => <option key={reader.terminalId} value={reader.terminalId}
-              disabled={!reader.compatible || reader.busy || ["offline", "unpaired"].includes(reader.status)}>
+              disabled={reader.isActive === false || !reader.compatible || reader.busy || ["offline", "unpaired"].includes(reader.status)}>
               {selectionLabel(reader)} · {reader.busy ? "Busy" : !reader.compatible ? "Configuration needs review" : reader.availabilityLabel}
             </option>)}
           </select>
           {assigned && <span>{assigned.busy ? "Resolve the pending payment before changing this assignment." : "Unassign the current reader before choosing a replacement."}</span>}
         </label>
         {assigned && <Button variant="outline" size="sm" disabled={busy || assigned.busy} onClick={() => unassign(assigned)}>Unassign</Button>}
-        <Button variant="ghost" size="sm" title="Regenerate pairing code" aria-label={`Regenerate pairing for ${station.name}`} disabled={busy}
-          onClick={() => run(() => api.regenerateTerminalPairing(station.posDeviceId, locationId))}><FiRefreshCw /></Button>
+        <TerminalNameEditor name={station.name} disabled={busy || loading} onSave={name => renameTerminal(station, name)}>
+          <Button type="button" variant="ghost" size="sm" title="Regenerate pairing code" aria-label={`Regenerate pairing for ${station.name}`} disabled={busy || loading}
+            onClick={() => run(() => api.regenerateTerminalPairing(station.posDeviceId, locationId))}><FiRefreshCw /></Button>
+        </TerminalNameEditor>
       </div>;
     })}
     {editing && createPortal(<div className="control-reader-backdrop" onClick={event => { if (event.target === event.currentTarget && !busy) setEditing(null); }}>
@@ -326,7 +343,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
         <fieldset disabled={busy} className="control-reader-form-fields">
         <label>Reader name<Input required maxLength={120} value={draft.label} onChange={event => set("label", event.target.value)} /></label>
         <div className="control-reader-fields"><label>Model<Input maxLength={120} placeholder="e.g. Verifone T650c" value={draft.model} onChange={event => set("model", event.target.value)} /></label>
-          <label>Serial number<Input maxLength={120} placeholder="Serial on the device label" value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label></div>
+          <label>Serial number<Input required maxLength={120} placeholder="Serial on the device label" value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label></div>
         {nuvei ? <>
           <label>Terminal ID<Input required maxLength={120} value={draft.providerTerminalId} onChange={event => set("providerTerminalId", event.target.value)} /></label>
           {localBridge ? <>

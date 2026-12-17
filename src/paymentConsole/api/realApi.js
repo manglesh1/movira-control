@@ -212,6 +212,10 @@ export const realApi = {
     return j.data || j;
   },
 
+  async updateTerminal(posDeviceId, { locationId, ...settings }) {
+    return http.put(`/pos/devices/${posDeviceId}`, { locationId, ...settings }, { locationId });
+  },
+
   async regenerateTerminalPairing(posDeviceId, locationId) {
     return (await http.post(`/pos/devices/${posDeviceId}/regenerate-pairing-code`, {}, { locationId })).data;
   },

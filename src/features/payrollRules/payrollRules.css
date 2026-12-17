@@ -1,0 +1,105 @@
+/* movira-control → Payroll rules. The formula editor's styles are copied from
+   my-admin-app src/pages/workforce/settings/attendanceSettings.css
+   (.staff-formula-*, .staff-policy-*), scoped to .payroll-rules. */
+.payroll-rules {
+  --admin-surface: var(--surface-panel-strong);
+  --admin-text: var(--text-strong);
+  color: var(--text-strong);
+}
+.payroll-rules .staff-policy-control--wide { justify-content: stretch; }
+.payroll-rules .staff-policy-control--wide input { width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--admin-header-border); border-radius: 8px; background: var(--admin-surface); color: var(--admin-text); }
+.payroll-rules .workforce-button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--admin-header-border); border-radius: 8px; background: var(--admin-surface); color: var(--admin-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.payroll-rules .workforce-button:disabled { opacity: .5; cursor: not-allowed; }
+.payroll-rules .workforce-button--primary { background: var(--admin-accent); border-color: var(--admin-accent); color: var(--admin-accent-contrast, #fff); }
+.payroll-rules .staff-policy-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 290px); gap: 24px; align-items: center; padding: 14px 20px; }
+.payroll-rules .staff-policy-row + .staff-policy-row { border-top: 1px solid color-mix(in srgb, var(--admin-header-border, #d9deeb) 60%, transparent); }
+.payroll-rules .staff-policy-copy label { color: var(--admin-heading-text, #172033); font-size: 13px; line-height: 1.45; font-weight: 600; text-transform: none; letter-spacing: normal; }
+.payroll-rules .staff-policy-copy p { margin: 4px 0 0; color: var(--admin-muted-text, #64748b); font-size: 12px; font-weight: 400; line-height: 1.5; max-width: 66ch; }
+.payroll-rules .staff-policy-control { display: flex; gap: 10px; align-items: center; justify-content: flex-end; min-width: 0; }
+.payroll-rules .staff-policy-control > input { width: 90px; }
+.payroll-rules .staff-policy-control > span { min-width: 52px; font-size: 12px; color: var(--admin-muted-text, #64748b); }
+.payroll-rules .staff-policy-control > input, .payroll-rules .staff-policy-control > select { min-height: 40px; padding: 8px 10px; border: 1px solid var(--admin-header-border, #c7cee0); border-radius: 8px; background: var(--admin-header-bg, #fff); color: var(--admin-heading-text, #172033); font: inherit; font-size: 13px; }
+.payroll-rules .staff-policy-control > select { width: 100%; }
+.payroll-rules .staff-policy-control :disabled { opacity: .5; cursor: not-allowed; }
+.payroll-rules .staff-policy-advanced { border-top: 1px solid var(--admin-header-border, #d9deeb); }
+.payroll-rules .staff-policy-advanced > summary { padding: 13px 20px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--admin-muted-text, #64748b); }
+.payroll-rules .staff-policy-advanced > summary span { float: right; font-weight: 400; font-size: 11px; }
+.payroll-rules .staff-policy-advanced[open] > summary { background: var(--admin-active-soft, #f5f3ff); color: var(--admin-accent-deep, #6251da); }
+.payroll-rules .staff-policy-advanced > p, .payroll-rules .staff-policy-footnote { margin: 0; padding: 14px 20px; font-size: 12px; color: var(--admin-muted-text, #64748b); line-height: 1.6; }
+.payroll-rules .staff-formula-add { display:flex; flex-wrap:wrap; align-items:end; gap:8px 12px; margin:8px 0 12px; }
+.payroll-rules .staff-formula-preset { display:grid; gap:4px; color:var(--admin-muted-text); font-size:11px; font-weight:600; }
+.payroll-rules .staff-formula-preset select { min-height:34px; padding:0 8px; border:1px solid var(--admin-header-border); border-radius:8px; background:var(--admin-surface); color:var(--admin-text); font-size:12px; }
+.payroll-rules .staff-formula-editor { display:grid; gap:10px; padding:12px; border:1px solid var(--admin-header-border); border-radius:12px; background:var(--admin-surface); }
+.payroll-rules .staff-formula-editor code { padding:1px 5px; border-radius:4px; background:var(--admin-active-soft); color:var(--admin-accent-deep); font-size:12px; }
+.payroll-rules .staff-formula-lines { display:grid; gap:6px; margin:0; padding:0; list-style:none; counter-reset:formula; }
+.payroll-rules .staff-formula-lines > li { counter-increment:formula; }
+.payroll-rules .staff-formula-line { display:grid; grid-template-columns:22px minmax(140px,200px) auto minmax(0,1fr) auto auto; align-items:center; gap:8px; }
+.payroll-rules .staff-formula-line::before { content:counter(formula); color:var(--admin-muted-text); font-size:11px; font-weight:700; text-align:right; }
+.payroll-rules .staff-formula-line input { min-height:34px; padding:0 10px; border:1px solid var(--admin-header-border); border-radius:8px; background:var(--admin-surface); color:var(--admin-text); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:13px; }
+.payroll-rules .staff-formula-lines > li.has-error .staff-formula-expression { border-color:#d14343; }
+.payroll-rules .staff-formula-value { min-width:64px; padding:4px 8px; border-radius:999px; background:var(--admin-active-soft); color:var(--admin-accent-deep); font-size:12px; font-weight:700; text-align:right; font-variant-numeric:tabular-nums; }
+.payroll-rules .staff-formula-actions { display:inline-flex; gap:2px; }
+.payroll-rules .staff-formula-actions button { display:grid; place-items:center; width:30px; height:30px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--admin-muted-text); cursor:pointer; }
+.payroll-rules .staff-formula-actions button:hover:not(:disabled) { border-color:var(--admin-header-border); color:var(--admin-text); }
+.payroll-rules .staff-formula-actions button:disabled { opacity:.35; cursor:default; }
+.payroll-rules .staff-formula-error { margin:4px 0 0 30px; color:#b42318; font-size:12px; }
+.payroll-rules .staff-formula-error--set { margin:0; padding:8px 10px; border:1px solid #f4c7c3; border-radius:8px; background:#fff5f4; }
+.payroll-rules .staff-formula-error--set p { margin:0; }
+.payroll-rules .staff-formula-toolbar { display:flex; flex-wrap:wrap; gap:8px; }
+.payroll-rules .staff-formula-preview { display:flex; flex-wrap:wrap; align-items:end; gap:8px 14px; margin:0; padding:10px 12px; border:1px dashed var(--admin-header-border); border-radius:10px; }
+.payroll-rules .staff-formula-preview legend { padding:0 4px; font-size:12px; font-weight:700; }
+.payroll-rules .staff-formula-preview label { display:grid; gap:4px; color:var(--admin-muted-text); font-size:11px; font-weight:600; }
+.payroll-rules .staff-formula-preview input { min-height:32px; width:200px; padding:0 8px; border:1px solid var(--admin-header-border); border-radius:8px; font-size:12px; }
+.payroll-rules .staff-formula-preview input[type="number"] { width:90px; }
+.payroll-rules .staff-formula-preview p { flex:1 1 100%; margin:0; font-size:12px; }
+.payroll-rules .staff-formula-help { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:6px 16px; margin:8px 0; }
+.payroll-rules .staff-formula-help div { display:grid; gap:2px; }
+.payroll-rules .staff-formula-help dt { font-size:12px; font-weight:700; }
+.payroll-rules .staff-formula-help dd { margin:0; color:var(--admin-muted-text); font-size:12px; }
+.payroll-rules .staff-formula-heading { margin:6px 0 0; font-size:13px; font-weight:700; }
+.payroll-rules .staff-formula-line--extra { grid-template-columns:22px minmax(160px,220px) 110px minmax(120px,170px) auto minmax(0,1fr) auto auto; }
+.payroll-rules .staff-formula-line--extra select { min-height:34px; padding:0 6px; border:1px solid var(--admin-header-border); border-radius:8px; background:var(--admin-surface); font-size:12px; }
+.payroll-rules .staff-formula-line input.staff-formula-label { font-family:inherit; }
+.payroll-rules .staff-formula-preview label.staff-formula-check { display:flex; align-items:center; gap:6px; min-height:32px; }
+.payroll-rules .staff-formula-preview label.staff-formula-check input { width:auto; min-height:0; }
+@media (max-width:1100px) { .payroll-rules .staff-formula-line--extra { grid-template-columns:22px minmax(0,1fr) 110px auto; } .payroll-rules .staff-formula-line--extra .staff-formula-name, .payroll-rules .staff-formula-line--extra .staff-formula-expression { grid-column:2 / -1; } .payroll-rules .staff-formula-line--extra > span[aria-hidden] { display:none; } }
+.payroll-rules .staff-formula-mode { display:inline-flex; justify-self:start; padding:3px; border:1px solid var(--admin-header-border); border-radius:10px; background:var(--admin-surface); }
+.payroll-rules .staff-formula-mode button { display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 12px; border:0; border-radius:7px; background:transparent; color:var(--admin-muted-text); font-size:12px; font-weight:600; cursor:pointer; }
+.payroll-rules .staff-formula-mode button.is-active { background:var(--admin-active-soft); color:var(--admin-accent-deep); }
+.payroll-rules .staff-formula-expression--readonly { display:block; overflow:hidden; padding:8px 10px !important; border:1px dashed var(--admin-header-border); border-radius:8px; background:transparent !important; color:var(--admin-muted-text) !important; font-size:12px !important; text-overflow:ellipsis; white-space:nowrap; }
+.payroll-rules .staff-formula-blocks { display:grid; gap:8px; margin:6px 0 2px 30px; }
+.payroll-rules .staff-formula-blocks__strip { display:flex; flex-wrap:wrap; align-items:center; min-height:46px; padding:6px 8px; border:2px dashed var(--admin-header-border); border-radius:10px; background:#fbfaff; }
+.payroll-rules .staff-formula-blocks.has-error .staff-formula-blocks__strip { border-color:#e3a19c; background:#fffafa; }
+.payroll-rules .staff-formula-blocks__empty { color:var(--admin-muted-text); font-size:12px; }
+.payroll-rules .staff-formula-blocks__gap { align-self:stretch; width:8px; min-height:30px; border-radius:3px; cursor:text; }
+.payroll-rules .staff-formula-blocks__gap.is-caret { box-shadow:inset 2px 0 0 var(--admin-accent, #7220e6); }
+.payroll-rules .staff-formula-blocks__gap.is-drop { width:22px; background:color-mix(in srgb, var(--admin-accent, #7220e6) 22%, transparent); }
+.payroll-rules .staff-formula-block { display:inline-flex; align-items:center; gap:4px; min-height:28px; padding:0 9px; border:1px solid transparent; border-radius:7px; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:12px; font-weight:600; cursor:grab; user-select:none; }
+.payroll-rules .staff-formula-block.is-term { background:#ede4ff; border-color:#cdb5f0; color:#4b1f8a; }
+.payroll-rules .staff-formula-block.is-fn { background:#e3f1ff; border-color:#a9cdf0; color:#164e7e; }
+.payroll-rules .staff-formula-block.is-op { min-width:28px; justify-content:center; background:#f1f2f5; border-color:#d8dbe2; color:#2b2f38; font-family:inherit; }
+.payroll-rules .staff-formula-block.is-num { background:#fff3dc; border-color:#f0d19a; color:#7a4a05; }
+.payroll-rules .staff-formula-block.in-formula { padding-right:3px; }
+.payroll-rules .staff-formula-block input { width:58px; min-height:22px; padding:0 4px; border:1px solid #f0d19a; border-radius:4px; background:#fff; font:inherit; }
+.payroll-rules .staff-formula-block__remove { display:grid; place-items:center; width:18px; height:18px; padding:0; border:0; border-radius:4px; background:transparent; color:inherit; opacity:.45; cursor:pointer; }
+.payroll-rules .staff-formula-block__remove:hover { opacity:1; background:rgba(0,0,0,.08); }
+.payroll-rules .staff-formula-blocks__palette { display:grid; gap:6px; }
+.payroll-rules .staff-formula-blocks__palette > div { display:flex; flex-wrap:wrap; align-items:center; gap:5px; }
+.payroll-rules .staff-formula-blocks__palette > div > span { width:72px; color:var(--admin-muted-text); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
+.payroll-rules .staff-formula-blocks__palette button.staff-formula-block:hover { filter:brightness(.96); }
+.payroll-rules .staff-formula-blocks__broken { margin:4px 0 0 30px; color:#b42318; font-size:12px; }
+.payroll-rules .staff-formula-summary { width:100%; min-height:72px; padding:8px 10px; border:1px solid var(--admin-header-border); border-radius:8px; font:inherit; font-size:13px; }
+.payroll-rules .staff-formula-extra-meta { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:6px 0 0 30px; }
+.payroll-rules .staff-formula-extra-meta input[type="text"], .payroll-rules .staff-formula-extra-meta > input { flex:1 1 360px; min-height:32px; padding:0 10px; border:1px solid var(--admin-header-border); border-radius:8px; font-size:12px; }
+.payroll-rules .staff-formula-extra-pay label { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--admin-text-muted, #64748b); }
+.payroll-rules .staff-formula-extra-pay select, .payroll-rules .staff-formula-extra-pay input[type="number"] { min-height:30px; padding:0 8px; border:1px solid var(--admin-header-border); border-radius:8px; font-size:12px; background:var(--admin-surface, #fff); color:inherit; }
+.payroll-rules .staff-formula-extra-pay input[type="number"] { width:80px; }
+@media (max-width:720px) {
+  .payroll-rules .staff-formula-line { grid-template-columns:22px minmax(0,1fr) auto; }
+  .payroll-rules .staff-formula-line > span[aria-hidden] { display:none; }
+  .payroll-rules .staff-formula-expression { grid-column:2 / -1; }
+
+}
+.payroll-rules .staff-policy-row { grid-template-columns: minmax(0, 1fr) minmax(240px, 2fr); padding: 10px 0; }
+.payroll-rules .staff-formula-summary { background: var(--admin-surface); color: var(--admin-text); }
+.payroll-rules .staff-policy-control.staff-policy-control--wide > input { width: 100%; }

@@ -9,7 +9,7 @@
     "build": "vite build",
     "build:production": "vite build --mode production",
     "lint": "eslint .",
-    "test": "node --test src/api/*.test.js src/auth/*.test.js src/routes/*.test.js src/features/saas/*.test.js",
+    "test": "node --test src/api/*.test.js src/auth/*.test.js src/routes/*.test.js src/features/saas/*.test.js src/features/payrollRules/*.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

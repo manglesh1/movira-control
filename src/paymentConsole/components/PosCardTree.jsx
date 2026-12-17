@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FiCpu, FiPlus, FiTrash2, FiCreditCard, FiRefreshCw, FiEdit2, FiX } from "react-icons/fi";
+import { FiPlus, FiCreditCard, FiRefreshCw, FiX } from "react-icons/fi";
 import { api } from "../api";
 import { Button, Input, Badge } from "./ui";
 import { appConfirm } from "../../services/appDialog";
 import "./PosCardTree.css";
 import LegacyPosCardTree from "./LegacyPosCardTree";
-import TerminalNameEditor from "./TerminalNameEditor";
 
 const emptyDraft = { label: "", model: "", serialNumber: "", providerTerminalId: "", registerId: "", registerAuthKey: "", registrationCode: "", bridgeEndpoint: "", bridgeAuthToken: "" };
 
@@ -50,27 +49,24 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(null);
+  const [addingReader, setAddingReader] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [readerCheck, setReaderCheck] = useState(null);
-  const [inventoryChecks, setInventoryChecks] = useState({});
-  const [checkingReaderId, setCheckingReaderId] = useState(null);
   const [checkingPaymentId, setCheckingPaymentId] = useState(null);
   const [paymentChecks, setPaymentChecks] = useState({});
   const [gatewayNotice, setGatewayNotice] = useState("");
   const checkVersion = useRef(0);
-  const [stationName, setStationName] = useState("");
   const generation = useRef(0);
   const editorRef = useRef(null);
   const busyRef = useRef(false);
   busyRef.current = busy;
   useEffect(() => {
-    if (!editing) return;
+    if (!addingReader) return;
     const previous = document.activeElement;
     const dialog = editorRef.current;
     dialog?.querySelector("input")?.focus();
     const handleKey = event => {
-      if (event.key === "Escape" && !busyRef.current) setEditing(null);
+      if (event.key === "Escape" && !busyRef.current) setAddingReader(false);
       if (event.key !== "Tab") return;
       const fields = [...dialog.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
       if (!fields.length) { event.preventDefault(); return; }
@@ -80,10 +76,9 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     };
     dialog?.addEventListener("keydown", handleKey);
     return () => { dialog?.removeEventListener("keydown", handleKey); previous?.focus(); };
-  }, [editing]);
+  }, [addingReader]);
   const load = useCallback(async () => {
     const version = ++generation.current;
-    setInventoryChecks({});
     setLoading(true);
     try {
       const data = await api.getPosTree(locationId);
@@ -93,7 +88,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
   }, [locationId]);
   useEffect(() => {
     const currentGeneration = generation;
-    setTree(null); setEditing(null); setDraft(emptyDraft);
+    setTree(null); setAddingReader(false); setDraft(emptyDraft);
     load();
     return () => { currentGeneration.current++; };
   }, [load]);
@@ -106,29 +101,19 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     finally { busyRef.current = false; setBusy(false); }
   }
   const readers = tree?.readers || [];
-  const stations = tree?.terminals || [];
   const nuvei = tree?.enrollment === "tid-per-till";
   const localBridge = tree?.adapterKey === "nuvei.terminal";
   const canCheck = tree?.adapterKey === "nuvei.terminalCloud";
   const supported = ["tid-per-till", "cloud-readers"].includes(tree?.enrollment);
   const gateway = tree?.terminalGateway;
   const legacyTree = tree && !Array.isArray(tree.readers);
-  const renameTerminal = (terminal, name) => run(async () => {
-    await api.updateTerminal(terminal.posDeviceId, { locationId, name });
-    setTree(current => ({
-      ...current,
-      terminals: current.terminals.map(item => item.posDeviceId === terminal.posDeviceId ? { ...item, name } : item),
-    }));
-  });
-  const stationFor = reader => stations.find(station => Number(station.posDeviceId) === Number(reader.posDeviceId));
   const identity = reader => [reader.model, reader.serialNumber || reader.providerTerminalId].filter(Boolean).join(" / ");
-  const selectionLabel = reader => `${reader.displayName} · ${reader.serialNumber ? `Sl. no. ${reader.serialNumber}` : `Terminal ID ${reader.providerTerminalId || "not set"}`}`;
-  const openEditor = reader => {
+  const openAddReader = () => {
     checkVersion.current++;
-    setReaderCheck(null); setError("");
-    setEditing(reader || "new");
-    setDraft(reader ? { ...emptyDraft, label: reader.displayName || "", model: reader.model || "", serialNumber: reader.serialNumber || "",
-      providerTerminalId: reader.providerTerminalId || "", registerId: reader.registerId || "", bridgeEndpoint: reader.bridgeEndpoint || "" } : emptyDraft);
+    setReaderCheck(null);
+    setError("");
+    setDraft(emptyDraft);
+    setAddingReader(true);
   };
   const set = (key, value) => {
     checkVersion.current++;
@@ -142,7 +127,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
       if (localBridge) Object.assign(body, { bridgeEndpoint: draft.bridgeEndpoint.trim(), bridgeAuthToken: draft.bridgeAuthToken.trim() || undefined });
       else Object.assign(body, { registerId: draft.registerId.trim(), registerAuthKey: draft.registerAuthKey.trim() || undefined });
     }
-    else if (editing === "new") body.registrationCode = draft.registrationCode.trim();
+    else body.registrationCode = draft.registrationCode.trim();
     return body;
   }
   async function checkCredentials() {
@@ -150,35 +135,19 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     const version = ++checkVersion.current;
     busyRef.current = true; setBusy(true); setError(""); setReaderCheck(null);
     try {
-      const result = await api.testReaderConnection({ locationId, ...readerBody(), ...(editing === "new" ? {} : { terminalId: editing.terminalId }) });
+      const result = await api.testReaderConnection({ locationId, ...readerBody() });
       if (version === checkVersion.current) setReaderCheck(result);
     } catch (err) {
       if (version === checkVersion.current) setError(err.message || "Could not check reader credentials.");
     } finally { busyRef.current = false; setBusy(false); }
-  }
-  async function checkSavedReader(reader) {
-    if (busyRef.current || reader.busy || !reader.compatible) return;
-    const version = generation.current;
-    busyRef.current = true; setBusy(true); setCheckingReaderId(reader.terminalId);
-    setInventoryChecks(current => ({ ...current, [reader.terminalId]: null }));
-    try {
-      const result = await api.testReaderConnection({ locationId, terminalId: reader.terminalId });
-      if (version === generation.current) setInventoryChecks(current => ({ ...current, [reader.terminalId]: result }));
-    } catch (err) {
-      if (version === generation.current) setInventoryChecks(current => ({ ...current, [reader.terminalId]: {
-        ok: false, message: err.message || "Register check could not complete. Device connectivity is unknown.", checkedAt: new Date().toISOString(),
-      } }));
-    } finally { busyRef.current = false; setBusy(false); setCheckingReaderId(null); }
   }
   async function saveReader(event) {
     event.preventDefault();
     if (canCheck && !readerCheck?.ok) return;
     const body = readerBody();
     if (!body.serialNumber) return;
-    const saved = await run(() => editing === "new"
-      ? api.addReader({ locationId, ...body })
-      : api.updateReader(editing.terminalId, { locationId, ...body, displayName: body.label }));
-    if (saved) { setEditing(null); setDraft(emptyDraft); }
+    const saved = await run(() => api.addReader({ locationId, ...body }));
+    if (saved) { setAddingReader(false); setDraft(emptyDraft); }
   }
   async function checkPendingPayment(payment) {
     if (busyRef.current) return;
@@ -196,12 +165,6 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
       setPaymentChecks(current => ({ ...current, [payment.transactionId]: { message: err.message || "Payment status could not be checked.", checkedAt: new Date().toISOString() } }));
     } finally { busyRef.current = false; setBusy(false); setCheckingPaymentId(null); }
   }
-  async function unassign(reader) {
-    if (await appConfirm({ title: "Unassign card reader?", message: `${reader.displayName} will stop accepting new payments from ${stationFor(reader)?.name || "its POS"}.`, confirmLabel: "Unassign" })) {
-      await run(() => api.updateReader(reader.terminalId, { locationId, posDeviceId: null }));
-    }
-  }
-
   return <section className="control-reader-inventory">
     {gateway && <TerminalCloudSettings
       key={`${gateway.credentialId}:${gateway.terminalMid}:${gateway.terminalCloudUrl}`}
@@ -215,12 +178,12 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
         return saved;
       }} />}
     {gatewayNotice && <p role="status">{gatewayNotice}</p>}
-    {legacyTree ? <LegacyPosCardTree locationId={locationId} tree={tree} busy={busy || loading} error={error} run={run} renameTerminal={renameTerminal} /> : <>
+    {legacyTree ? <LegacyPosCardTree locationId={locationId} tree={tree} busy={busy || loading} error={error} run={run} /> : <>
     <header className="control-reader-header">
       <div><h3>Park card readers</h3><span>{readers.length} registered · {readers.filter(reader => reader.posDeviceId != null).length} assigned {tree?.mode ? `· ${tree.mode}` : ""}</span></div>
       <div className="control-reader-actions">
         <Button variant="ghost" size="sm" aria-label="Refresh readers" title="Refresh readers" disabled={busy || loading} onClick={load}><FiRefreshCw /></Button>
-        <Button size="sm" disabled={busy || loading || !tree?.routed || !supported} onClick={() => openEditor(null)}><FiPlus /> Add card reader</Button>
+        <Button size="sm" disabled={busy || loading || !tree?.routed || !supported} onClick={openAddReader}><FiPlus /> Add card reader</Button>
       </div>
     </header>
     {error && <p role="alert" className="control-reader-error">{error}</p>}
@@ -240,7 +203,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
           <span>{reader.providerMode || "Environment needs review"} · {reader.busy ? "Busy - unresolved payment" : reader.availabilityLabel}</span>
           <span><Badge tone="neutral">Device connectivity: unknown</Badge></span>
           {reader.busy && <div className="control-reader-pending">
-            <p>Register checks, editing and unassigning are locked while a payment is unresolved. You can check the existing payment below.</p>
+            <p>Resolve the pending payment before changing the reader assignment in Admin.</p>
             {(reader.pendingPayments || []).map(payment => <div key={payment.transactionId} className="control-reader-pending-attempt">
               <span>Payment #{payment.transactionId} · {payment.currency} {Number(payment.amount).toFixed(2)} · {payment.status}</span>
               <Button variant="outline" size="sm" disabled={busy || loading} aria-label={`Check pending payment ${payment.transactionId}`}
@@ -252,11 +215,6 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
               </div>}
             </div>)}
             {!reader.pendingPayments?.length && <span>Refresh readers to load the pending payment. If it is still unavailable, ask an administrator to review the reader reservation.</span>}
-          </div>}
-          {inventoryChecks[reader.terminalId] && <div role="status" className="control-reader-check-result">
-            <Badge tone={inventoryChecks[reader.terminalId].ok ? "blue" : "amber"}>{inventoryChecks[reader.terminalId].ok ? "Register session accepted" : "Register check not verified"}</Badge>
-            <span>{inventoryChecks[reader.terminalId].message}</span>
-            <span>Checked: <time dateTime={inventoryChecks[reader.terminalId].checkedAt}>{new Date(inventoryChecks[reader.terminalId].checkedAt).toLocaleString()}</time> (your local time)</span>
           </div>}
           {reader.requiresAssignmentReview && <span className="control-reader-error">Assignment needs review{reader.assignmentReviewReasons?.some(reason => ["duplicate_physical_reader", "duplicate_reader_identity"].includes(reason)) ? ": duplicate terminal registration" : ""}.</span>}
           <details className="control-reader-details">
@@ -272,69 +230,16 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
             </dl>
           </details>
         </div>
-        <Badge tone={reader.posDeviceId == null ? "neutral" : "blue"}>{reader.posDeviceId == null ? "Unassigned" : stationFor(reader)?.name || `POS #${reader.posDeviceId}`}</Badge>
-        <div className="control-reader-actions">
-          {canCheck && <Button variant="outline" size="sm" disabled={busy || loading || reader.busy || !reader.compatible}
-            title={reader.busy ? "Resolve the pending payment before checking the register" : !reader.compatible ? "Correct the reader configuration before checking" : "Check Nuvei register credentials; does not verify device online status"}
-            aria-label={`Check register for ${reader.displayName}`} onClick={() => checkSavedReader(reader)}>
-            {checkingReaderId === reader.terminalId ? "Checking register..." : "Check register"}
-          </Button>}
-          {reader.posDeviceId != null && <Button variant="outline" size="sm" title={reader.busy ? "Resolve the pending payment before unassigning" : "Unassign from this POS"} disabled={busy || reader.busy} onClick={() => unassign(reader)}>Unassign</Button>}
-          <Button variant="ghost" size="sm" title={reader.busy ? "Resolve the pending payment before editing" : "Edit reader"} aria-label={`Edit ${reader.displayName}`} disabled={busy || reader.busy || (tree.providerId != null && Number(reader.providerId) !== Number(tree.providerId))} onClick={() => openEditor(reader)}><FiEdit2 /></Button>
-          <Button variant="ghost" size="sm" title={reader.busy ? "Resolve the pending payment before removing" : reader.posDeviceId != null ? "Unassign the reader before removing it" : "Remove reader"} aria-label={`Remove ${reader.displayName}`} disabled={busy || reader.busy || reader.posDeviceId != null}
-            onClick={async () => {
-              if (await appConfirm({ title: "Remove card reader?", message: `Remove ${reader.displayName} from this park's inventory? Provider enrollment is not deleted.`, confirmLabel: "Remove" })) {
-                run(() => api.removeReaderRow(reader.terminalId, locationId));
-              }
-            }}><FiTrash2 /></Button>
-        </div>
+        <Badge tone={reader.posDeviceId == null ? "neutral" : "blue"}>{reader.posDeviceId == null ? "Unassigned" : "Assigned"}</Badge>
       </div>)}
       {!loading && tree?.routed && !readers.length && <p className="control-reader-empty">No registered card readers.</p>}
     </div>
-    <header className="control-reader-header control-reader-stations-heading">
-      <h3>POS assignments</h3>
-      <form className="control-reader-actions" onSubmit={event => {
-        event.preventDefault();
-        run(() => api.createTerminal({ locationId, name: stationName.trim() })).then(saved => { if (saved) setStationName(""); });
-      }}>
-        <Input aria-label="New POS name" placeholder="POS station name" value={stationName} onChange={event => setStationName(event.target.value)} maxLength={120} />
-        <Button size="sm" disabled={busy || !stationName.trim()}><FiPlus /> Add POS</Button>
-      </form>
-    </header>
-    {stations.map(station => {
-      const assigned = readers.find(reader => Number(reader.posDeviceId) === Number(station.posDeviceId));
-      return <div className="control-reader-row" key={station.posDeviceId}>
-        <FiCpu aria-hidden="true" /><div className="control-reader-description"><strong>{station.name}</strong><span>{station.isActive === false ? "Inactive" : "Active POS"}{station.pairingCode ? ` · Pairing code ${station.pairingCode}` : ""}</span></div>
-        <label className="control-reader-assignment"><span>Assigned card reader</span>
-          <select aria-label={`Card reader for ${station.name}`} value={assigned?.terminalId || ""}
-            disabled={busy || loading || station.isActive === false || !!assigned || !tree?.routed}
-            onChange={async event => {
-              const id = event.target.value;
-              const selected = readers.find(reader => String(reader.terminalId) === id);
-              if (selected?.requiresAssignmentReview && !await appConfirm({ title: "Confirm reader ownership", message: `Confirm that ${selectionLabel(selected)} belongs to this park and should be assigned only to ${station.name}. Any unresolved payments must be reviewed first.`, confirmLabel: "Confirm assignment" })) return;
-              if (id) run(() => api.updateReader(id, { locationId, posDeviceId: station.posDeviceId }));
-            }}>
-            <option value="">Select unassigned reader</option>
-            {readers.filter(reader => reader.posDeviceId == null || reader === assigned).map(reader => <option key={reader.terminalId} value={reader.terminalId}
-              disabled={reader.isActive === false || !reader.compatible || reader.busy || ["offline", "unpaired"].includes(reader.status)}>
-              {selectionLabel(reader)} · {reader.busy ? "Busy" : !reader.compatible ? "Configuration needs review" : reader.availabilityLabel}
-            </option>)}
-          </select>
-          {assigned && <span>{assigned.busy ? "Resolve the pending payment before changing this assignment." : "Unassign the current reader before choosing a replacement."}</span>}
-        </label>
-        {assigned && <Button variant="outline" size="sm" disabled={busy || assigned.busy} onClick={() => unassign(assigned)}>Unassign</Button>}
-        <TerminalNameEditor name={station.name} disabled={busy || loading} onSave={name => renameTerminal(station, name)}>
-          <Button type="button" variant="ghost" size="sm" title="Regenerate pairing code" aria-label={`Regenerate pairing for ${station.name}`} disabled={busy || loading}
-            onClick={() => run(() => api.regenerateTerminalPairing(station.posDeviceId, locationId))}><FiRefreshCw /></Button>
-        </TerminalNameEditor>
-      </div>;
-    })}
-    {editing && createPortal(<div className="control-reader-backdrop" onClick={event => { if (event.target === event.currentTarget && !busy) setEditing(null); }}>
-      <form ref={editorRef} role="dialog" aria-modal="true" aria-label={editing === "new" ? "Add card reader" : "Edit card reader"} className="control-reader-editor" onSubmit={saveReader}>
-        <header className="control-reader-header"><h3>{editing === "new" ? "Add card reader" : "Edit card reader"}</h3>
-          <Button type="button" variant="ghost" aria-label="Close reader settings" disabled={busy} onClick={() => setEditing(null)}><FiX /></Button>
+    {addingReader && createPortal(<div className="control-reader-backdrop" onClick={event => { if (event.target === event.currentTarget && !busy) setAddingReader(false); }}>
+      <form ref={editorRef} role="dialog" aria-modal="true" aria-label="Add card reader" className="control-reader-editor" onSubmit={saveReader}>
+        <header className="control-reader-header"><h3>Add card reader</h3>
+          <Button type="button" variant="ghost" aria-label="Close reader settings" disabled={busy} onClick={() => setAddingReader(false)}><FiX /></Button>
         </header>
-        <span>{tree?.provider} · {editing === "new" ? tree?.mode : editing.providerMode || "Environment needs review"}</span>
+        <span>{tree?.provider} · {tree?.mode}</span>
         {canCheck && gateway && <dl className="control-reader-gateway-summary">
           <dt>Gateway</dt><dd>#{gateway.credentialId} · {gateway.locationId == null ? "Organization" : "Park"} · {gateway.mode}</dd>
           <dt>In-person MID</dt><dd>{gateway.terminalMid || "Not configured explicitly"}</dd>
@@ -348,21 +253,20 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
           <label>Terminal ID<Input required maxLength={120} value={draft.providerTerminalId} onChange={event => set("providerTerminalId", event.target.value)} /></label>
           {localBridge ? <>
             <label>Bridge endpoint<Input required type="url" value={draft.bridgeEndpoint} onChange={event => set("bridgeEndpoint", event.target.value)} /></label>
-            <label>New bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
+            <label>Bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
           </> : <>
           <label>Register ID<Input required maxLength={120} value={draft.registerId} onChange={event => set("registerId", event.target.value)} /></label>
-          <label>{editing === "new" ? "Register Auth Key" : "New Register Auth Key (optional)"}<Input type="password" autoComplete="new-password" required={editing === "new"} value={draft.registerAuthKey}
+          <label>Register Auth Key<Input type="password" autoComplete="new-password" required value={draft.registerAuthKey}
             pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" onChange={event => set("registerAuthKey", event.target.value)} /></label>
           </>}
-        </> : editing === "new" ? <label>Stripe registration code<Input required value={draft.registrationCode} onChange={event => set("registrationCode", event.target.value)} /></label> : null}
+        </> : <label>Stripe registration code<Input required value={draft.registrationCode} onChange={event => set("registrationCode", event.target.value)} /></label>}
         </fieldset>
         {canCheck && <div className="control-reader-check">
-          {editing !== "new" && <span>Register Auth Key: {editing.hasRegisterAuthKey ? "saved securely; blank keeps the saved key" : "not set"}.</span>}
           <Button type="button" variant="outline" disabled={busy} onClick={checkCredentials}><FiRefreshCw />{busy ? "Working..." : "Check credentials"}</Button>
           {readerCheck && <p role="status" className={readerCheck.ok ? "control-reader-check-accepted" : "control-reader-error"}>{readerCheck.message}</p>}
         </div>}
         {error && <p role="alert" className="control-reader-error">{error}</p>}
-        <footer className="control-reader-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => setEditing(null)}>Cancel</Button>
+        <footer className="control-reader-actions"><Button type="button" variant="outline" disabled={busy} onClick={() => setAddingReader(false)}>Cancel</Button>
           <Button type="submit" disabled={busy || (canCheck && !readerCheck?.ok)}>Save reader</Button></footer>
       </form>
     </div>, document.body)}

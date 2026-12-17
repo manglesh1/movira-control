@@ -95,7 +95,7 @@
 .control-terminal-reader-columns,
 .control-terminal-reader-line {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .85fr);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .85fr) minmax(220px, 1.45fr);
   align-items: start;
   gap: 8px 12px;
 }
@@ -111,7 +111,8 @@
 .control-terminal-reader-name strong { color: var(--text-strong); }
 .control-terminal-reader-name small { display: block; }
 .control-terminal-reader-name div, .control-terminal-reader-serial { min-width: 0; overflow-wrap: anywhere; }
-.control-terminal-reader-status { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.control-terminal-reader-actions, .control-terminal-reader-status { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.control-terminal-reader-lock { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; font-size: 11px; line-height: 1.35; }
 .control-terminal-reader-form { padding: 10px; border-radius: 8px; background: var(--surface-muted); }
 .control-terminal-reader-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .control-terminal-reader-fields label { display: block; font-size: 12px; font-weight: 600; }

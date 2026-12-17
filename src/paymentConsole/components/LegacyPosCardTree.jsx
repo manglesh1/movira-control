@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
+import { appConfirm } from "../../services/appDialog";
 import {
   FiPlus,
+  FiEdit2,
+  FiTrash2,
   FiCreditCard,
   FiAlertTriangle,
 } from "react-icons/fi";
@@ -10,8 +13,8 @@ import { Button, Input, Spinner, Badge, Modal } from "./ui";
 export default function LegacyPosCardTree({ locationId, tree, busy, error, run }) {
   const { enrollment, provider, routed, terminals = [], unassignedReaders = [] } = tree;
   const readers = [
-    ...unassignedReaders,
-    ...terminals.flatMap(terminal => terminal.readers || []),
+    ...unassignedReaders.map(reader => ({ reader, terminal: null })),
+    ...terminals.flatMap(terminal => (terminal.readers || []).map(reader => ({ reader, terminal }))),
   ];
   const supported = enrollment === "cloud-readers" || enrollment === "tid-per-till";
 
@@ -37,20 +40,23 @@ export default function LegacyPosCardTree({ locationId, tree, busy, error, run }
       ) : readers.length === 0 ? (
         <p className="control-terminal-alert">No readers registered. Add a reader here, then assign it in the location's Admin POS settings.</p>
       ) : (
-        <ReaderRows readers={readers} />
+        <ReaderRows records={readers} locationId={locationId} enrollment={enrollment} adapterKey={tree.readerAdapterKey} busy={busy} run={run} />
       )}
     </section>
   );
 }
 
-function ReaderRows({ readers }) {
+function ReaderRows({ records, locationId, enrollment, adapterKey, busy, run }) {
+  const [editingReader, setEditingReader] = useState(null);
   return (
     <div className="control-terminal-readers control-location-reader-list">
       <div className="control-terminal-reader-columns" aria-hidden="true">
-        <span>Reader</span><span>Serial number</span><span>Status</span>
+        <span>Reader</span><span>Serial number</span><span>Status</span><span>Actions</span>
       </div>
-      {readers.map(reader => {
+      {records.map(({ reader, terminal }) => {
         const active = reader.isActive !== false;
+        const removeBlocked = reader.deleteBlockedReason ||
+          (reader.busy ? "Resolve the pending payment first." : active && terminal && terminal.isActive !== false ? "Deactivate this reader before removing it." : "");
         return (
           <div key={reader.terminalId} className="control-terminal-reader-line">
             <div className="control-terminal-reader-name">
@@ -69,9 +75,32 @@ function ReaderRows({ readers }) {
               {reader.simulated && <Badge tone="blue">Simulator</Badge>}
               {reader.busy && <Badge tone="amber">Payment pending</Badge>}
             </div>
+            <div className="control-terminal-reader-actions">
+              <Button type="button" variant="outline" size="sm" aria-label={`Edit reader ${reader.displayName}`} disabled={busy || reader.busy}
+                onClick={() => setEditingReader(reader)}><FiEdit2 aria-hidden="true" /> Edit</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={busy || reader.busy} onClick={async () => {
+                if (!active || await appConfirm({
+                  title: "Deactivate card reader?",
+                  message: `${reader.displayName} will stop accepting new payments. If a POS uses this reader, assign an active reader to that POS.`,
+                  confirmLabel: "Deactivate reader",
+                })) await run(() => api.updateReader(reader.terminalId, { locationId, isActive: !active }));
+              }}>{active ? "Deactivate" : "Activate"}</Button>
+              <Button type="button" variant="ghost" size="sm" title={removeBlocked || "Remove reader"}
+                aria-label={`Remove reader ${reader.displayName}`} disabled={busy || Boolean(removeBlocked)}
+                onClick={async () => {
+                  if (await appConfirm({ title: `Remove reader "${reader.displayName}"?`, message: "This reader will no longer be available for payments.", confirmLabel: "Remove" })) {
+                    await run(() => api.removeReaderRow(reader.terminalId, locationId));
+                  }
+                }}>
+                <FiTrash2 aria-hidden="true" className="text-[var(--err)]" />
+              </Button>
+              {removeBlocked && <small className="control-terminal-reader-lock">{removeBlocked}</small>}
+            </div>
           </div>
         );
       })}
+      {editingReader && <EditReader key={editingReader.terminalId} reader={editingReader} locationId={locationId}
+        isNuvei={enrollment === "tid-per-till"} localBridge={adapterKey === "nuvei.terminal"} busy={busy} run={run} onClose={() => setEditingReader(null)} />}
     </div>
   );
 }
@@ -169,4 +198,53 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
     </form>
     </Modal>}
   </>;
+}
+
+function EditReader({ reader, locationId, isNuvei, localBridge, busy, run, onClose }) {
+  const [draft, setDraft] = useState({ displayName: reader.displayName || "", model: reader.model || "",
+    serialNumber: reader.serialNumber || "", providerTerminalId: reader.providerTerminalId || "",
+    registerId: reader.registerId || "", registerAuthKey: "", bridgeEndpoint: reader.bridgeEndpoint || "", bridgeAuthToken: "" });
+  const set = (field, value) => setDraft(current => ({ ...current, [field]: value }));
+  const keyValid = !draft.registerAuthKey.trim() || UUID_RE.test(draft.registerAuthKey.trim());
+  const valid = draft.displayName.trim() && draft.serialNumber.trim() && (!isNuvei || (
+    draft.providerTerminalId.trim() && (localBridge ? draft.bridgeEndpoint.trim() : draft.registerId.trim() && keyValid)
+  ));
+  async function save(event) {
+    event.preventDefault();
+    if (!valid || busy) return;
+    const body = { locationId, displayName: draft.displayName.trim(), model: draft.model.trim(), serialNumber: draft.serialNumber.trim() };
+    if (isNuvei) {
+      body.providerTerminalId = draft.providerTerminalId.trim();
+      if (localBridge) {
+        body.bridgeEndpoint = draft.bridgeEndpoint.trim();
+        if (draft.bridgeAuthToken.trim()) body.bridgeAuthToken = draft.bridgeAuthToken.trim();
+      } else {
+        body.registerId = draft.registerId.trim();
+        if (draft.registerAuthKey.trim()) body.registerAuthKey = draft.registerAuthKey.trim();
+      }
+    }
+    if (await run(() => api.updateReader(reader.terminalId, body))) onClose();
+  }
+  return <form onSubmit={save} aria-label={`Edit reader ${reader.displayName}`} className="control-terminal-reader-form">
+    <h4 className="font-semibold">Edit reader</h4>
+    <fieldset disabled={busy} className="control-terminal-reader-fields">
+      <label>Reader name<Input required maxLength={120} value={draft.displayName} onChange={event => set("displayName", event.target.value)} /></label>
+      <label>Model<Input maxLength={120} value={draft.model} onChange={event => set("model", event.target.value)} /></label>
+      <label>Serial number<Input required maxLength={120} value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label>
+      {isNuvei && <>
+        <label>Terminal ID (TID)<Input required maxLength={120} value={draft.providerTerminalId} onChange={event => set("providerTerminalId", event.target.value)} /></label>
+        {localBridge ? <>
+          <label>Bridge endpoint<Input required type="url" value={draft.bridgeEndpoint} onChange={event => set("bridgeEndpoint", event.target.value)} /></label>
+          <label>New bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
+        </> : <>
+          <label>Register ID<Input required maxLength={120} value={draft.registerId} onChange={event => set("registerId", event.target.value)} /></label>
+          <label>New Register Auth Key (optional)<Input type="password" autoComplete="new-password" value={draft.registerAuthKey} onChange={event => set("registerAuthKey", event.target.value)} aria-invalid={!keyValid} /></label>
+        </>}
+      </>}
+    </fieldset>
+    {isNuvei && !localBridge && <p className="text-xs text-[var(--text-muted)]">Leave the auth key blank to keep the saved key. Enter a complete UUID only when replacing it.</p>}
+    {!keyValid && <p role="alert" className="text-xs text-[var(--err)]">Register Auth Key must be a complete UUID.</p>}
+    <div className="flex gap-2"><Button type="submit" size="sm" disabled={busy || !valid}>{busy ? "Saving..." : "Save reader"}</Button>
+      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button></div>
+  </form>;
 }

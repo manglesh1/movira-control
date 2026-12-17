@@ -15,7 +15,6 @@ import {
   FiCpu,
   FiEdit2,
   FiPlus,
-  FiStar,
   FiTrash2,
   FiCreditCard,
   FiRefreshCw,
@@ -163,7 +162,6 @@ function ReaderRows({ records, locationId, enrollment, busy, run }) {
             </div>
             <div className="control-terminal-reader-status">
               <Badge tone={active ? "green" : "neutral"}>{active ? "Active" : "Inactive"}</Badge>
-              {reader.isDefault && <Badge tone="brand"><FiStar aria-hidden="true" /> Default</Badge>}
               {reader.simulated && <Badge tone="blue">Simulator</Badge>}
               {reader.busy && <Badge tone="amber">Payment pending</Badge>}
             </div>
@@ -173,15 +171,10 @@ function ReaderRows({ records, locationId, enrollment, busy, run }) {
               <Button type="button" variant="ghost" size="sm" disabled={busy || reader.busy} onClick={async () => {
                 if (!active || await appConfirm({
                   title: "Deactivate card reader?",
-                  message: `${reader.displayName} will stop accepting new payments. Choose another default if this POS uses it.`,
+                  message: `${reader.displayName} will stop accepting new payments. If a POS uses this reader, assign an active reader to that POS.`,
                   confirmLabel: "Deactivate reader",
                 })) await run(() => api.updateReader(reader.terminalId, { locationId, isActive: !active }));
               }}>{active ? "Deactivate" : "Activate"}</Button>
-              {terminal && !reader.isDefault && <Button type="button" variant="ghost" size="sm" title="Make default"
-                aria-label={`Make ${reader.displayName} the default reader`} disabled={busy || reader.busy || !active}
-                onClick={() => run(() => api.updateReader(reader.terminalId, { locationId, makeDefault: true }))}>
-                <FiStar aria-hidden="true" />
-              </Button>}
               <Button type="button" variant="ghost" size="sm" title={removeBlocked || "Remove reader"}
                 aria-label={`Remove reader ${reader.displayName}`} disabled={busy || Boolean(removeBlocked)}
                 onClick={async () => {

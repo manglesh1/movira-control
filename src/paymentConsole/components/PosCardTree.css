@@ -165,3 +165,6 @@
 @media (max-width: 560px) {
   .control-terminal-reader-fields, .control-terminal-reader-line { grid-template-columns: 1fr; }
 }
+
+.control-location-reader-list { margin-top: 10px; padding-inline: 0; }
+.control-location-pos-heading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--stroke-soft); }

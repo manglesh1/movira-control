@@ -53,6 +53,10 @@ const jobInformation = {
     summary: "Marks eligible vouchers and related entitlements expired.",
     impact: "Expiry status and downstream reporting can lag.",
   },
+  "employee-rates": {
+    summary: "Copies scheduled staff pay rates to each employee's current rate once their start date arrives in the park's time zone.",
+    impact: "Screens that show an employee's current rate may show the old rate after a scheduled raise. Labour costs and pay use the rate history and are not affected.",
+  },
   "membership-daily": {
     summary: "Resets daily membership usage counters and expires memberships that have reached their end date.",
     impact: "Daily usage limits may carry over, and membership expiry status can lag.",

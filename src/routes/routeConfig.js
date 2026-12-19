@@ -5,6 +5,7 @@ export const PARK_SECTIONS = Object.freeze([
   "payment-history",
   "billing-history",
   "onboarding",
+  "setup-status",
   "audit",
   "authentication",
 ]);

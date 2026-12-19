@@ -4,6 +4,7 @@ import CustomerAuthSettings from "./CustomerAuthSettings";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import ParkSetupStatusPanel from "./ParkSetupStatusPanel";
 import {
   FaArrowLeft,
   FaArchive,
@@ -48,6 +49,7 @@ import {
   useDeleteSaasParkMutation,
   useDeleteSaasPlanMutation,
   useGetSaasParkAuditLogsQuery,
+  useGetSaasSetupSummaryQuery,
   useGetSaasParkByLocationIdQuery,
   useGetSaasParkPaymentEventsQuery,
   useGetSaasPlatformBillingGatewayQuery,
@@ -95,9 +97,6 @@ const onboardingLabels = {
   billingPlan: "Billing setup",
   paymentMethod: "Platform payment",
   customerPayments: "Customer payments",
-  catalogReady: "Ticket catalog",
-  bookingPortal: "Booking portal",
-  staffHandoff: "Staff handoff",
   goLiveApproval: "Go-live approval",
 };
 
@@ -420,6 +419,7 @@ const parkRecordViews = [
     requiredStep: "paymentMethod",
     requiredLabel: "Platform payment",
   },
+  { suffix: "setup-status", label: "Module setup" },
   { suffix: "audit", label: "Audit log" },
 ];
 
@@ -593,6 +593,29 @@ function EmptyState({ title, detail, action }) {
       <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-stone-500">{detail}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
+  );
+}
+
+// Stored Module Setup Status for a location (Control's setup-summary). A
+// location never evaluated yet has no row: its checklist fills in the first
+// time someone at the location, or Control, opens it.
+function ModuleSetupCell({ summary, locationId }) {
+  if (!summary) {
+    return <p className="text-xs font-semibold text-stone-400">Not checked yet</p>;
+  }
+  return (
+    <Link to={parkSectionHref(locationId, "setup-status")} className="block w-28" title="Open module setup">
+      <ProgressBar value={summary.percent} />
+      <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-stone-500">
+        <span>{summary.percent}%</span>
+        {summary.requiredPending ? <span className="text-red-700">{summary.requiredPending} required</span> : null}
+        {summary.regressed ? (
+          <span className="rounded-full bg-red-600 px-1.5 text-[10px] font-black text-white" title="Setup that was complete is now missing">
+            regressed
+          </span>
+        ) : null}
+      </p>
+    </Link>
   );
 }
 
@@ -1648,6 +1671,11 @@ export function ParksList() {
   const parks = data.parks || [];
   const pagination = data.pagination || {};
   const summary = data.summary || {};
+  const { data: setupSummaryRows = [] } = useGetSaasSetupSummaryQuery();
+  const setupSummary = useMemo(
+    () => Object.fromEntries(setupSummaryRows.map((row) => [row.locationId, row])),
+    [setupSummaryRows]
+  );
   const organizations = data.catalogs?.organizations || [];
 
   const closeConfirmDialog = () => {
@@ -1892,6 +1920,7 @@ export function ParksList() {
                   <th className={listingThClass("py-2.5")}>Base fee</th>
                   <th className={listingThClass("py-2.5")}>Billing</th>
                   <th className={listingThClass("py-2.5")}>Onboarding</th>
+                  <th className={listingThClass("py-2.5")}>Module setup</th>
                   <th className={listingThClass("py-2.5 text-right")}>Actions</th>
                 </tr>
               </thead>
@@ -1920,6 +1949,9 @@ export function ParksList() {
                       <td className="px-4 py-3">
                         <div className="w-28"><ProgressBar value={setupProgressForPark(park).score} /></div>
                         <p className="mt-1 text-xs font-bold text-stone-500">{setupProgressForPark(park).score}%</p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <ModuleSetupCell summary={setupSummary[park.locationId]} locationId={park.locationId} />
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-1.5">
@@ -2878,6 +2910,7 @@ export function ParkDetail() {
       {section === "payment-history" ? <PaymentHistoryPanel park={park} paymentEvents={paymentEvents} /> : null}
       {section === "billing-history" ? <InvoiceHistoryTable park={park} invoices={invoices} paymentEvents={paymentEvents} /> : null}
       {section === "onboarding" ? <OnboardingPanel park={park} /> : null}
+      {section === "setup-status" ? <ParkSetupStatusPanel park={park} /> : null}
       {section === "audit" ? <AuditPanel park={park} initialLogs={auditLogs} /> : null}
       {section === "languages" ? <LanguagesPanel park={park} /> : null}
       {section === "authentication" ? <CustomerAuthSettings locationId={park.locationId} /> : null}

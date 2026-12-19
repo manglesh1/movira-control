@@ -113,6 +113,44 @@ export const moviraControlApi = baseApi.injectEndpoints({
       providesTags: (result, error, { locationId } = {}) => [{ type: "SaasControl", id: `audit-${locationId}` }],
       transformResponse: (response) => response?.data || response || {},
     }),
+    // Module Setup Status: stored Setup % for every location, one location's
+    // live checklist, and Control-only waivers of required checks.
+    getSaasSetupSummary: builder.query({
+      query: () => "/saas/setup-summary",
+      providesTags: [{ type: "SaasControl", id: "setup-summary" }],
+      transformResponse: (response) => response?.data || [],
+    }),
+    getSaasParkSetupStatus: builder.query({
+      query: ({ locationId, fresh = false }) => ({
+        url: `/saas/parks/${locationId}/setup-status`,
+        params: fresh ? { fresh: 1 } : undefined,
+      }),
+      providesTags: (result, error, { locationId } = {}) => [{ type: "SaasControl", id: `setup-${locationId}` }],
+      transformResponse: (response) => response?.data || null,
+    }),
+    waiveSaasParkSetupCheck: builder.mutation({
+      query: ({ locationId, checkKey, reason, expiresAt }) => ({
+        url: `/saas/parks/${locationId}/setup-checks/${encodeURIComponent(checkKey)}/waive`,
+        method: "POST",
+        body: { reason, expiresAt: expiresAt || null },
+      }),
+      invalidatesTags: (result, error, { locationId } = {}) => [
+        { type: "SaasControl", id: `setup-${locationId}` },
+        { type: "SaasControl", id: "setup-summary" },
+        { type: "SaasControl", id: `audit-${locationId}` },
+      ],
+    }),
+    unwaiveSaasParkSetupCheck: builder.mutation({
+      query: ({ locationId, checkKey }) => ({
+        url: `/saas/parks/${locationId}/setup-checks/${encodeURIComponent(checkKey)}/unwaive`,
+        method: "POST",
+      }),
+      invalidatesTags: (result, error, { locationId } = {}) => [
+        { type: "SaasControl", id: `setup-${locationId}` },
+        { type: "SaasControl", id: "setup-summary" },
+        { type: "SaasControl", id: `audit-${locationId}` },
+      ],
+    }),
     getSaasParkPaymentEvents: builder.query({
       query: ({ locationId, page = 1, limit = 25, search = "", status = "all", eventType = "all", from = "", to = "" } = {}) => ({
         url: `/saas/parks/${locationId}/payment-events`,
@@ -492,6 +530,10 @@ export const {
   useGetSaasModulesQuery,
   useUpdateSaasModuleMutation,
   useGetSaasParkAuditLogsQuery,
+  useGetSaasSetupSummaryQuery,
+  useGetSaasParkSetupStatusQuery,
+  useWaiveSaasParkSetupCheckMutation,
+  useUnwaiveSaasParkSetupCheckMutation,
   useGetSaasParkPaymentEventsQuery,
   useCreateSaasParkMutation,
   useCreateSaasCustomerOwnerMutation,

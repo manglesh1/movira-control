@@ -174,6 +174,10 @@ export const realApi = {
     return j.data || { provider: null, enrollment: null, routed: false, terminals: [] };
   },
 
+  async updateParkTerminalCloud(locationId, body) {
+    return (await http.patch(`/payments/config/locations/${locationId}/terminal-cloud`, body, { locationId })).data;
+  },
+
   // Register unassigned park inventory; POS assignment is a separate operation.
   async addReader({ locationId, posDeviceId, ...body }) {
     const j = await http.post(

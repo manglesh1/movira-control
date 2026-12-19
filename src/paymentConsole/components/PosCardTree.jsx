@@ -5,26 +5,24 @@ import { api } from "../api";
 import { Button, Input, Badge } from "./ui";
 import { appConfirm } from "../../services/appDialog";
 import "./PosCardTree.css";
+import { ReaderTerminalRouting, readerRoutingPatch } from "./ReaderTerminalRouting";
 import LegacyPosCardTree from "./LegacyPosCardTree";
 
-const emptyDraft = { label: "", model: "", serialNumber: "", providerTerminalId: "", registerId: "", registerAuthKey: "", registrationCode: "", bridgeEndpoint: "", bridgeAuthToken: "" };
+const emptyDraft = { label: "", model: "", serialNumber: "", providerTerminalId: "", registerId: "", registerAuthKey: "", registrationCode: "", bridgeEndpoint: "", bridgeAuthToken: "", terminalMid: "", terminalCloudUrl: "" };
 
 function TerminalCloudSettings({ gateway, disabled, onSave }) {
   const [mid, setMid] = useState(gateway.terminalMid || "");
   const [url, setUrl] = useState(gateway.terminalCloudUrl || "");
-  const changed = mid.trim() !== (gateway.terminalMid || "") || url.trim() !== (gateway.terminalCloudUrl || "");
+  const changed = !gateway.configuredAtPark || mid.trim() !== (gateway.terminalMid || "") || url.trim() !== (gateway.terminalCloudUrl || "");
   return <form className="control-reader-cloud" onSubmit={async event => {
     event.preventDefault();
     if (disabled || !changed) return;
-    if (gateway.locationId == null && !await appConfirm({ title: "Update shared terminal gateway?",
-      message: `Credential #${gateway.credentialId} is organization-wide. This changes the terminal cloud settings for every park using it. Online credentials are unchanged.`,
-      confirmLabel: "Update shared gateway" })) return;
-    await onSave({ terminalMid: mid.trim(), terminalCloudUrl: url.trim() });
+    await onSave({ terminalMid: mid.trim(), terminalCloudUrl: url.trim(), mode: gateway.mode });
   }}>
     <header className="control-reader-header">
       <div className="control-terminal-heading">
         <span className="control-terminal-icon"><FiCreditCard aria-hidden="true" /></span>
-        <div><h3>Nuvei terminal cloud</h3><span>{gateway.locationId == null ? "Organization gateway" : "Park gateway"} · #{gateway.credentialId}</span></div>
+        <div><h3>Nuvei terminal cloud</h3><span>{gateway.configuredAtPark ? "Park default" : "Using existing gateway settings"}</span></div>
       </div>
       <div className="control-reader-actions">
         <Badge tone="neutral">{gateway.mode}</Badge>
@@ -113,7 +111,8 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     setReaderCheck(null); setError("");
     setEditing(reader || "new");
     setDraft(reader ? { ...emptyDraft, label: reader.displayName || "", model: reader.model || "", serialNumber: reader.serialNumber || "",
-      providerTerminalId: reader.providerTerminalId || "", registerId: reader.registerId || "", bridgeEndpoint: reader.bridgeEndpoint || "" } : emptyDraft);
+      providerTerminalId: reader.providerTerminalId || "", registerId: reader.registerId || "", bridgeEndpoint: reader.bridgeEndpoint || "",
+      terminalMid: reader.terminalRouting?.terminalMid || "", terminalCloudUrl: reader.terminalRouting?.terminalCloudUrl || "" } : emptyDraft);
   };
   const set = (key, value) => {
     checkVersion.current++;
@@ -125,7 +124,8 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
     if (nuvei) {
       body.providerTerminalId = draft.providerTerminalId.trim();
       if (localBridge) Object.assign(body, { bridgeEndpoint: draft.bridgeEndpoint.trim(), bridgeAuthToken: draft.bridgeAuthToken.trim() || undefined });
-      else Object.assign(body, { registerId: draft.registerId.trim(), registerAuthKey: draft.registerAuthKey.trim() || undefined });
+      else Object.assign(body, { registerId: draft.registerId.trim(), registerAuthKey: draft.registerAuthKey.trim() || undefined },
+        readerRoutingPatch(gateway?.mode, draft.terminalMid, draft.terminalCloudUrl, editing?.terminalRouting));
     }
     else if (editing === "new") body.registrationCode = draft.registrationCode.trim();
     return body;
@@ -169,14 +169,14 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
   }
   return <section className="control-reader-inventory">
     {gateway && <TerminalCloudSettings
-      key={`${gateway.credentialId}:${gateway.terminalMid}:${gateway.terminalCloudUrl}`}
+      key={`${locationId}:${gateway.mode}:${gateway.configuredAtPark}:${gateway.terminalMid}:${gateway.terminalCloudUrl}`}
       gateway={gateway} disabled={busy || loading}
       onSave={async terminalSettings => {
         checkVersion.current++;
         setReaderCheck(null);
         setGatewayNotice("");
-        const saved = await run(() => api.updateCredential(gateway.credentialId, { terminalSettings }, gateway.locationId));
-        if (saved) setGatewayNotice("Cloud settings saved. Reader credentials need checking again.");
+        const saved = await run(() => api.updateParkTerminalCloud(locationId, terminalSettings));
+        if (saved) setGatewayNotice("Park default saved.");
         return saved;
       }} />}
     {gatewayNotice && <p role="status">{gatewayNotice}</p>}
@@ -262,7 +262,7 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
         </header>
         <span>{tree?.provider} · {editing === "new" ? tree?.mode : editing.providerMode || "Environment needs review"}</span>
         {canCheck && gateway && <dl className="control-reader-gateway-summary">
-          <dt>Gateway</dt><dd>#{gateway.credentialId} · {gateway.locationId == null ? "Organization" : "Park"} · {gateway.mode}</dd>
+          <dt>Park default</dt><dd>{gateway.mode}</dd>
           <dt>In-person MID</dt><dd>{gateway.terminalMid || "Not configured explicitly"}</dd>
           <dt>Cloud URL</dt><dd>{gateway.terminalCloudUrl || "Not configured"}</dd>
         </dl>}
@@ -276,6 +276,8 @@ function ParkReaderInventory({ locationId, onConfigurePos }) {
             <label>Bridge endpoint<Input required type="url" value={draft.bridgeEndpoint} onChange={event => set("bridgeEndpoint", event.target.value)} /></label>
             <label>New bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
           </> : <>
+          {gateway && <ReaderTerminalRouting mid={draft.terminalMid} url={draft.terminalCloudUrl}
+            onMid={value => set("terminalMid", value)} onUrl={value => set("terminalCloudUrl", value)} />}
           <label>Register ID<Input required maxLength={120} value={draft.registerId} onChange={event => set("registerId", event.target.value)} /></label>
           <label>{editing === "new" ? "Register Auth Key" : "New Register Auth Key (optional)"}<Input type="password" autoComplete="new-password" required={editing === "new"} value={draft.registerAuthKey}
             pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" onChange={event => set("registerAuthKey", event.target.value)} /></label>

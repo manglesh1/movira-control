@@ -7,6 +7,7 @@ import {
   FiCreditCard,
   FiAlertTriangle,
 } from "react-icons/fi";
+import { ReaderTerminalRouting, readerRoutingPatch } from "./ReaderTerminalRouting";
 import { api } from "../api";
 import { Button, Input, Spinner, Badge, Modal } from "./ui";
 
@@ -28,7 +29,7 @@ export default function LegacyPosCardTree({ locationId, tree, busy, error, run }
             <span>{readers.length} {readers.length === 1 ? "reader" : "readers"}{provider ? ` · ${provider === "nuvei" ? "Nuvei" : provider}` : ""}</span>
           </div>
         </div>
-        {routed && supported && <AddReader locationId={locationId} enrollment={enrollment} adapterKey={tree.readerAdapterKey} busy={busy} error={error} run={run} />}
+        {routed && supported && <AddReader locationId={locationId} enrollment={enrollment} adapterKey={tree.readerAdapterKey} cloudMode={tree.terminalGateway?.mode} busy={busy} error={error} run={run} />}
       </header>
 
       {error && <p role="alert" className="control-terminal-alert control-reader-error"><FiAlertTriangle aria-hidden="true" />{error}</p>}
@@ -40,13 +41,13 @@ export default function LegacyPosCardTree({ locationId, tree, busy, error, run }
       ) : readers.length === 0 ? (
         <p className="control-terminal-alert">No readers registered. Add a reader here, then assign it in the location's Admin POS settings.</p>
       ) : (
-        <ReaderRows records={readers} locationId={locationId} enrollment={enrollment} adapterKey={tree.readerAdapterKey} busy={busy} run={run} />
+        <ReaderRows records={readers} locationId={locationId} enrollment={enrollment} adapterKey={tree.readerAdapterKey} cloudMode={tree.terminalGateway?.mode} busy={busy} run={run} />
       )}
     </section>
   );
 }
 
-function ReaderRows({ records, locationId, enrollment, adapterKey, busy, run }) {
+function ReaderRows({ records, locationId, enrollment, adapterKey, cloudMode, busy, run }) {
   const [editingReader, setEditingReader] = useState(null);
   return (
     <div className="control-terminal-readers control-location-reader-list">
@@ -100,20 +101,22 @@ function ReaderRows({ records, locationId, enrollment, adapterKey, busy, run }) 
         );
       })}
       {editingReader && <EditReader key={editingReader.terminalId} reader={editingReader} locationId={locationId}
-        isNuvei={enrollment === "tid-per-till"} localBridge={adapterKey === "nuvei.terminal"} busy={busy} run={run} onClose={() => setEditingReader(null)} />}
+        isNuvei={enrollment === "tid-per-till"} localBridge={adapterKey === "nuvei.terminal"} cloudMode={cloudMode} busy={busy} run={run} onClose={() => setEditingReader(null)} />}
     </div>
   );
 }
 
 const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
+function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error, run }) {
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState("");
   const [model, setModel] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
   const [tid, setTid] = useState("");
   const [registerId, setRegisterId] = useState("");
+  const [terminalMid, setTerminalMid] = useState("");
+  const [terminalCloudUrl, setTerminalCloudUrl] = useState("");
   const [authKey, setAuthKey] = useState("");
   const [code, setCode] = useState("");
   const [bridgeEndpoint, setBridgeEndpoint] = useState("");
@@ -126,7 +129,7 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
   // AeroSports emulator must not be offered as a credential-free shortcut.
   const authKeyValid = localBridge || !authKey.trim() || UUID_RE.test(authKey.trim());
   const canSave = label.trim() && serialNumber.trim() && (isNuvei
-    ? tid.trim() && (localBridge ? bridgeEndpoint.trim() : registerId.trim() && authKey.trim() && authKeyValid)
+    ? tid.trim() && (localBridge ? bridgeEndpoint.trim() : registerId.trim() && authKey.trim() && authKeyValid && (!!terminalMid.trim() === !!terminalCloudUrl.trim()))
     : code.trim());
 
   async function add(keepOpen) {
@@ -143,6 +146,7 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
         registerAuthKey: isNuvei && !localBridge ? authKey.trim() : undefined,
         bridgeEndpoint: localBridge ? bridgeEndpoint.trim() : undefined,
         bridgeAuthToken: localBridge && authKey.trim() ? authKey.trim() : undefined,
+        ...readerRoutingPatch(cloudMode, terminalMid, terminalCloudUrl),
         registrationCode: !isNuvei && code.trim() ? code.trim() : undefined,
       })
     );
@@ -152,6 +156,8 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
     setSerialNumber("");
     setTid("");
     setRegisterId("");
+    setTerminalMid("");
+    setTerminalCloudUrl("");
     setAuthKey("");
     setCode("");
     setBridgeEndpoint("");
@@ -180,6 +186,7 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
               <label>Bridge endpoint<Input required disabled={busy} type="url" value={bridgeEndpoint} onChange={event => setBridgeEndpoint(event.target.value)} /></label>
               <label>Bridge token (optional)<Input disabled={busy} type="password" autoComplete="new-password" value={authKey} onChange={event => setAuthKey(event.target.value)} /></label>
             </> : <>
+              {cloudMode && <ReaderTerminalRouting mid={terminalMid} url={terminalCloudUrl} onMid={setTerminalMid} onUrl={setTerminalCloudUrl} />}
               <label>Register ID<Input required disabled={busy} maxLength={120} value={registerId} onChange={event => setRegisterId(event.target.value)} /></label>
               <label>Register Auth Key<Input required disabled={busy} type="password" autoComplete="new-password" value={authKey}
                 aria-invalid={!authKeyValid} onChange={event => setAuthKey(event.target.value)} /></label>
@@ -200,10 +207,11 @@ function AddReader({ locationId, enrollment, adapterKey, busy, error, run }) {
   </>;
 }
 
-function EditReader({ reader, locationId, isNuvei, localBridge, busy, run, onClose }) {
+function EditReader({ reader, locationId, isNuvei, localBridge, cloudMode, busy, run, onClose }) {
   const [draft, setDraft] = useState({ displayName: reader.displayName || "", model: reader.model || "",
     serialNumber: reader.serialNumber || "", providerTerminalId: reader.providerTerminalId || "",
-    registerId: reader.registerId || "", registerAuthKey: "", bridgeEndpoint: reader.bridgeEndpoint || "", bridgeAuthToken: "" });
+    registerId: reader.registerId || "", registerAuthKey: "", bridgeEndpoint: reader.bridgeEndpoint || "", bridgeAuthToken: "",
+    terminalMid: reader.terminalRouting?.terminalMid || "", terminalCloudUrl: reader.terminalRouting?.terminalCloudUrl || "" });
   const set = (field, value) => setDraft(current => ({ ...current, [field]: value }));
   const keyValid = !draft.registerAuthKey.trim() || UUID_RE.test(draft.registerAuthKey.trim());
   const valid = draft.displayName.trim() && draft.serialNumber.trim() && (!isNuvei || (
@@ -221,6 +229,7 @@ function EditReader({ reader, locationId, isNuvei, localBridge, busy, run, onClo
       } else {
         body.registerId = draft.registerId.trim();
         if (draft.registerAuthKey.trim()) body.registerAuthKey = draft.registerAuthKey.trim();
+        Object.assign(body, readerRoutingPatch(cloudMode, draft.terminalMid, draft.terminalCloudUrl, reader.terminalRouting));
       }
     }
     if (await run(() => api.updateReader(reader.terminalId, body))) onClose();
@@ -237,6 +246,8 @@ function EditReader({ reader, locationId, isNuvei, localBridge, busy, run, onClo
           <label>Bridge endpoint<Input required type="url" value={draft.bridgeEndpoint} onChange={event => set("bridgeEndpoint", event.target.value)} /></label>
           <label>New bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
         </> : <>
+          {cloudMode && <ReaderTerminalRouting mid={draft.terminalMid} url={draft.terminalCloudUrl}
+            onMid={value => set("terminalMid", value)} onUrl={value => set("terminalCloudUrl", value)} />}
           <label>Register ID<Input required maxLength={120} value={draft.registerId} onChange={event => set("registerId", event.target.value)} /></label>
           <label>New Register Auth Key (optional)<Input type="password" autoComplete="new-password" value={draft.registerAuthKey} onChange={event => set("registerAuthKey", event.target.value)} aria-invalid={!keyValid} /></label>
         </>}

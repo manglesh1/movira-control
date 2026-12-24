@@ -131,3 +131,11 @@
 }
 
 .control-location-reader-list { margin-top: 10px; padding-inline: 0; }
+
+.terminal-response-codes { margin: 16px 0; padding: 16px; border: 1px solid #d6dfe5; border-radius: 12px; overflow-x: auto; }
+.terminal-response-codes summary { cursor: pointer; font-weight: 600; }
+.terminal-response-codes .response-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.terminal-response-codes :is(input,select) { border: 1px solid #b9c7ce; border-radius: 6px; padding: 8px; }
+.terminal-response-codes input:not([type=checkbox]) { flex: 1; min-width: 200px; }
+.terminal-response-codes table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.terminal-response-codes :is(td,th) { padding: 10px; border-bottom: 1px solid #dae2e8; text-align: left; vertical-align: top; }

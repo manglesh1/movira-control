@@ -62,6 +62,15 @@ export const realApi = {
     return venue;
   },
 
+  async defineTerminalCode(locationId,row,meaning) {
+    return http.patch("/payments/config/terminal-codes/"+[row.provider,row.kind,row.code].map(encodeURIComponent).join("/"),
+      {meaning},{locationId});
+  },
+
+  async getTerminalCodes(locationId) {
+    return (await http.get("/payments/config/terminal-codes", { locationId })).data;
+  },
+
   async getProviderSchemas(locationId) {
     return (await http.get("/payments/config/providers/schemas", { locationId })).data;
   },

@@ -64,7 +64,7 @@ function ReaderRows({ records, locationId, enrollment, adapterKey, cloudMode, bu
               <FiCreditCard aria-hidden="true" />
               <div>
                 <strong>{reader.displayName}</strong>
-                <small>{[reader.model, reader.providerTerminalId && `TID ${reader.providerTerminalId}`, reader.registerId].filter(Boolean).join(" · ")}</small>
+                <small>{[reader.model, reader.connectionType === "poslink" && `PAX POSLink · ${reader.ipAddress}:${reader.port}`, reader.providerTerminalId && `TID ${reader.providerTerminalId}`, reader.registerId].filter(Boolean).join(" · ")}</small>
               </div>
             </div>
             <div className="control-terminal-reader-serial">
@@ -113,6 +113,9 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
   const [label, setLabel] = useState("");
   const [model, setModel] = useState("");
   const [serialNumber, setSerialNumber] = useState("");
+  const [pax, setPax] = useState(false);
+  const [ip, setIp] = useState("");
+  const [port, setPort] = useState("10009");
   const [tid, setTid] = useState("");
   const [registerId, setRegisterId] = useState("");
   const [terminalMid, setTerminalMid] = useState("");
@@ -129,7 +132,7 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
   // AeroSports emulator must not be offered as a credential-free shortcut.
   const authKeyValid = localBridge || !authKey.trim() || UUID_RE.test(authKey.trim());
   const canSave = label.trim() && serialNumber.trim() && (isNuvei
-    ? tid.trim() && (localBridge ? bridgeEndpoint.trim() : registerId.trim() && authKey.trim() && authKeyValid && (!!terminalMid.trim() === !!terminalCloudUrl.trim()))
+    ? tid.trim() && (pax ? ip.trim() && port : localBridge ? bridgeEndpoint.trim() : registerId.trim() && authKey.trim() && authKeyValid && (!!terminalMid.trim() === !!terminalCloudUrl.trim()))
     : code.trim());
 
   async function add(keepOpen) {
@@ -142,11 +145,12 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
         serialNumber: serialNumber.trim(),
         deviceKind: "real",
         providerTerminalId: isNuvei && tid.trim() ? tid.trim() : undefined,
+        ...(pax ? { connectionType: "poslink", ipAddress: ip.trim(), port: Number(port) } : {
         registerId: isNuvei && registerId.trim() ? registerId.trim() : undefined,
         registerAuthKey: isNuvei && !localBridge ? authKey.trim() : undefined,
         bridgeEndpoint: localBridge ? bridgeEndpoint.trim() : undefined,
         bridgeAuthToken: localBridge && authKey.trim() ? authKey.trim() : undefined,
-        ...readerRoutingPatch(cloudMode, terminalMid, terminalCloudUrl),
+        ...readerRoutingPatch(cloudMode, terminalMid, terminalCloudUrl) }),
         registrationCode: !isNuvei && code.trim() ? code.trim() : undefined,
       })
     );
@@ -154,7 +158,7 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
     setLabel("");
     setModel("");
     setSerialNumber("");
-    setTid("");
+    setTid(""); setIp(""); setPort("10009");
     setRegisterId("");
     setTerminalMid("");
     setTerminalCloudUrl("");
@@ -182,7 +186,14 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
         {isNuvei ? (
           <>
             <label>Terminal ID (TID)<Input required disabled={busy} maxLength={120} value={tid} onChange={event => setTid(event.target.value)} /></label>
-            {localBridge ? <>
+            <label>Connection<select disabled={busy} value={pax ? "poslink" : "default"} onChange={event => setPax(event.target.value === "poslink")}>
+              <option value="default">{localBridge ? "Nuvei bridge" : "Nuvei cloud"}</option>
+              <option value="poslink">PAX POSLink</option>
+            </select></label>
+            {pax ? <>
+              <label>Reader IP address<Input required disabled={busy} value={ip} onChange={event => setIp(event.target.value)} /></label>
+              <label>TCP port<Input required type="number" min="1" max="65535" disabled={busy} value={port} onChange={event => setPort(event.target.value)} /></label>
+            </> : localBridge ? <>
               <label>Bridge endpoint<Input required disabled={busy} type="url" value={bridgeEndpoint} onChange={event => setBridgeEndpoint(event.target.value)} /></label>
               <label>Bridge token (optional)<Input disabled={busy} type="password" autoComplete="new-password" value={authKey} onChange={event => setAuthKey(event.target.value)} /></label>
             </> : <>
@@ -208,14 +219,15 @@ function AddReader({ locationId, enrollment, adapterKey, cloudMode, busy, error,
 }
 
 function EditReader({ reader, locationId, isNuvei, localBridge, cloudMode, busy, run, onClose }) {
-  const [draft, setDraft] = useState({ displayName: reader.displayName || "", model: reader.model || "",
+  const pax = reader.connectionType === "poslink";
+  const [draft, setDraft] = useState({ ipAddress: reader.ipAddress || "", port: reader.port || 10009, displayName: reader.displayName || "", model: reader.model || "",
     serialNumber: reader.serialNumber || "", providerTerminalId: reader.providerTerminalId || "",
     registerId: reader.registerId || "", registerAuthKey: "", bridgeEndpoint: reader.bridgeEndpoint || "", bridgeAuthToken: "",
     terminalMid: reader.terminalRouting?.terminalMid || "", terminalCloudUrl: reader.terminalRouting?.terminalCloudUrl || "" });
   const set = (field, value) => setDraft(current => ({ ...current, [field]: value }));
   const keyValid = !draft.registerAuthKey.trim() || UUID_RE.test(draft.registerAuthKey.trim());
   const valid = draft.displayName.trim() && draft.serialNumber.trim() && (!isNuvei || (
-    draft.providerTerminalId.trim() && (localBridge ? draft.bridgeEndpoint.trim() : draft.registerId.trim() && keyValid)
+    draft.providerTerminalId.trim() && (pax ? draft.ipAddress.trim() && draft.port : localBridge ? draft.bridgeEndpoint.trim() : draft.registerId.trim() && keyValid)
   ));
   async function save(event) {
     event.preventDefault();
@@ -223,7 +235,8 @@ function EditReader({ reader, locationId, isNuvei, localBridge, cloudMode, busy,
     const body = { locationId, displayName: draft.displayName.trim(), model: draft.model.trim(), serialNumber: draft.serialNumber.trim() };
     if (isNuvei) {
       body.providerTerminalId = draft.providerTerminalId.trim();
-      if (localBridge) {
+      if (pax) Object.assign(body, { connectionType: "poslink", ipAddress: draft.ipAddress.trim(), port: Number(draft.port) });
+      else if (localBridge) {
         body.bridgeEndpoint = draft.bridgeEndpoint.trim();
         if (draft.bridgeAuthToken.trim()) body.bridgeAuthToken = draft.bridgeAuthToken.trim();
       } else {
@@ -242,7 +255,10 @@ function EditReader({ reader, locationId, isNuvei, localBridge, cloudMode, busy,
       <label>Serial number<Input required maxLength={120} value={draft.serialNumber} onChange={event => set("serialNumber", event.target.value)} /></label>
       {isNuvei && <>
         <label>Terminal ID (TID)<Input required maxLength={120} value={draft.providerTerminalId} onChange={event => set("providerTerminalId", event.target.value)} /></label>
-        {localBridge ? <>
+        {pax ? <>
+          <label>PAX reader IP address<Input required value={draft.ipAddress} onChange={event => set("ipAddress", event.target.value)} /></label>
+          <label>TCP port<Input required type="number" min="1" max="65535" value={draft.port} onChange={event => set("port", event.target.value)} /></label>
+        </> : localBridge ? <>
           <label>Bridge endpoint<Input required type="url" value={draft.bridgeEndpoint} onChange={event => set("bridgeEndpoint", event.target.value)} /></label>
           <label>New bridge token (optional)<Input type="password" autoComplete="new-password" value={draft.bridgeAuthToken} onChange={event => set("bridgeAuthToken", event.target.value)} /></label>
         </> : <>

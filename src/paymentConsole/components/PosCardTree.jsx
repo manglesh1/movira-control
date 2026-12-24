@@ -39,7 +39,73 @@ function TerminalCloudSettings({ gateway, disabled, onSave }) {
 }
 
 export default function PosCardTree({ locationId, onConfigurePos }) {
-  return <ParkReaderInventory key={locationId} locationId={locationId} onConfigurePos={onConfigurePos} />;
+  return <>
+    <ParkReaderInventory key={locationId} locationId={locationId} onConfigurePos={onConfigurePos} />
+    <TerminalResponses key={"codes-"+locationId} locationId={locationId} />
+  </>;
+}
+
+function TerminalResponses({ locationId }) {
+  const [rows,setRows] = useState(null);
+  const [canDefine,setCanDefine] = useState(false);
+  const [missing,setMissing] = useState(false);
+  const [saving,setSaving] = useState(false);
+  const [saveError,setSaveError] = useState("");
+  const define = async (event,row) => {
+    event.preventDefault();
+    const meaning = event.currentTarget.elements.meaning.value.trim();
+    if (!meaning || saving) return;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await api.defineTerminalCode(locationId,row,meaning);
+      setRows(current=>current.map(item=>item===row ? {...item,description:meaning} : item));
+    } catch { setSaveError("Could not save. Refresh to check whether another administrator defined this code."); }
+    finally { setSaving(false); }
+  };
+  const [provider,setProvider] = useState("all");
+  const [search,setSearch] = useState("");
+  const [failed,setFailed] = useState(false);
+  const [loading,setLoading] = useState(false);
+  const load = async () => {
+    if (loading) return;
+    setLoading(true);
+    setFailed(false);
+    try {
+      const catalog = await api.getTerminalCodes(locationId);
+      setCanDefine(catalog.canDefine === true);
+      setRows(catalog.responses ?? catalog.nuvei.map(item=>({...item,provider:"nuvei"})));
+    } catch { setFailed(true); }
+    finally { setLoading(false); }
+  };
+  const visible = rows?.filter(row => (!missing || !row.description) && (provider === "all" || row.provider === provider) &&
+    [row.provider,row.kind,row.code,row.description,...row.leadsTo].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+  return <details className="terminal-response-codes" onToggle={event=>{if(event.currentTarget.open) load();}}>
+    <summary>Terminal response codes</summary>
+    {loading && <p role="status">Loading codes…</p>}
+    {failed && <p role="alert">Could not load codes. <button type="button" onClick={load}>Retry</button></p>}
+    {visible && <>
+      <div className="response-filters">
+        <label><input type="checkbox" checked={missing} onChange={e=>setMissing(e.target.checked)} /> Missing meaning</label>
+        <button type="button" disabled={loading} onClick={load}>Refresh</button>
+        <select aria-label="Provider" value={provider} onChange={e=>setProvider(e.target.value)}>
+          <option value="all">All providers</option><option value="nuvei">Nuvei</option><option value="pax">PAX</option>
+        </select>
+        <input type="search" placeholder="Search code or meaning" aria-label="Search code or meaning" value={search} onChange={e=>setSearch(e.target.value)} />
+      </div>
+      {saveError && <p role="alert">{saveError}</p>}
+      <table aria-label="Terminal response codes"><thead><tr>
+        <th>Provider</th><th>Type</th><th>Code</th><th>Meaning</th><th>Possible Cashier outcomes</th>
+      </tr></thead><tbody>{visible.map(row=><tr key={[row.provider,row.kind,row.key].join("/")}>
+        <td>{row.provider==="pax"?"PAX":"Nuvei"}</td><td>{row.kind==="host"?"Host":"Terminal"}</td><td><code>{row.code}</code></td>
+        <td>{row.description || (canDefine ? <form onSubmit={event=>define(event,row)}>
+          <input name="meaning" aria-label={"Meaning for "+row.code} placeholder="Meaning not defined" required maxLength={300} />
+          <button type="submit" disabled={saving}>Save</button>
+        </form> : "Meaning not defined")}</td><td>{row.leadsTo.map(code=>code.replaceAll("_"," ")).join(", ") || "—"}</td>
+      </tr>)}</tbody></table>
+      {!visible.length && <p>No matching response codes.</p>}
+    </>}
+  </details>;
 }
 
 function ParkReaderInventory({ locationId, onConfigurePos }) {

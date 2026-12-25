@@ -1,3 +1,4 @@
+import JobScheduleDialog from "./JobScheduleDialog";
 import { useEffect, useRef, useState } from "react";
 import { FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
 import AeroDataGrid from "../../components/aero/AeroDataGrid";
@@ -309,7 +310,6 @@ export default function BackgroundJobs() {
   const [scheduleEditor, setScheduleEditor] = useState(null);
   const [nameFilter, setNameFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
-  const scheduleDialog = useRef(null);
   const [notice, setNotice] = useState(null);
   const { data: regionData, isError: regionsFailed } = jobsApi.useBackgroundJobRegionsQuery();
   const regions = regionData?.data ?? [];
@@ -330,11 +330,7 @@ export default function BackgroundJobs() {
     .filter((job) => job.name.toLowerCase().includes(search) && (!activeModule || job.module === activeModule))
     .sort((a, b) => collator.compare(a.name, b.name));
 
-  const editing = jobs.find(item => item.key === scheduleEditor?.key);
-  const editingKey = editing?.key;
-  useEffect(() => {
-    if (editingKey) scheduleDialog.current?.showModal();
-  }, [editingKey]);
+  const editing = jobs.find(item => item.key === scheduleEditor);
 
   async function saveSchedule(key, schedule) {
     setNotice(null);
@@ -374,7 +370,7 @@ export default function BackgroundJobs() {
         {job.manual && <button type="button" className="icon-btn" aria-label="Run now" title="Run now"
           disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => update(job, true)}><FiPlay /></button>}
         {job.scheduleEditable && <button type="button" className="icon-btn" aria-label="Edit schedule" title="Edit schedule" aria-haspopup="dialog"
-          disabled={busy} onClick={() => { setNotice(null); setScheduleEditor({ key: job.key, value: job.schedule }); }}><FiEdit2 /></button>}
+          disabled={busy} onClick={() => { setNotice(null); setScheduleEditor(job.key); }}><FiEdit2 /></button>}
       </>
     );
   }
@@ -421,25 +417,10 @@ export default function BackgroundJobs() {
           actions actionColumnWidth={172} rowActions={rowActions} />
       )}
       {editing && (
-        <dialog ref={scheduleDialog} onClose={() => setScheduleEditor(null)} aria-labelledby="schedule-title"
-          onCancel={event => { if (savingSchedule) event.preventDefault(); }}
-          className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-stone-200 bg-[var(--surface-app)] p-5 text-sm text-[var(--text-strong)] shadow-xl backdrop:bg-black/40">
-          <h2 id="schedule-title" className="text-lg font-semibold">Edit schedule · {editing.name}</h2>
-          {notice?.error && <p role="alert">{notice.text}</p>}
-          <form className="mt-2 space-y-1" onSubmit={(event) => { event.preventDefault(); void saveSchedule(editing.key, scheduleEditor.value.trim()); }}>
-            <label className="block">Cron schedule
-              <input className="block w-full rounded border px-2 py-1 font-mono" value={scheduleEditor.value}
-                onChange={(event) => setScheduleEditor({ key: editing.key, value: event.target.value })}
-                required maxLength={120} disabled={savingSchedule} />
-            </label>
-            <p>Uses the worker’s timezone. Default: <code>{editing.defaultSchedule}</code></p>
-            <div className="flex flex-wrap gap-1">
-              <button type="submit" className="rounded border px-1.5 py-0.5" disabled={savingSchedule}>Save</button>
-              <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => void saveSchedule(editing.key, null)}>Restore default</button>
-              <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => scheduleDialog.current.close()}>Cancel</button>
-            </div>
-          </form>
-        </dialog>
+        <JobScheduleDialog key={editing.key} job={editing} saving={savingSchedule}
+          error={notice?.error ? notice.text : null} onEdit={() => setNotice(null)}
+          onClose={() => { setNotice(null); setScheduleEditor(null); }}
+          onSave={value => saveSchedule(editing.key, value)} />
       )}
       {job && <RunHistory key={region + "/" + job.key} region={region} job={job} onClose={() => setSelectedJob("")} />}
     </section>

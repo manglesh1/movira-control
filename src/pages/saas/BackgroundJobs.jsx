@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
+import AeroDataGrid from "../../components/aero/AeroDataGrid";
+import "../../components/aero/controlGridLayout.css";
+import { dateTime, frequencyLabel, historyPagination, jobStatus } from "../../features/saas/backgroundJobGrid";
 import { baseApi } from "../../api/baseApi";
 
 const root = "/saas/background-jobs";
@@ -153,26 +157,6 @@ const jobInformation = {
   },
 };
 
-const dateTime = (date) => date ? new Date(date).toLocaleString() : "—";
-function frequencyLabel(schedule) {
-  if (!schedule) return "—";
-
-  const fields = schedule.trim().split(/\s+/);
-  const [minute, hour, day, month, weekday] = fields.slice(-5);
-  if (day !== "*" || month !== "*" || weekday !== "*") return schedule;
-
-  if (fields.length === 5 && /^\d+$/.test(minute)) {
-    return hour === "*" ? "Hourly" : /^\d+$/.test(hour) ? "Daily" : schedule;
-  }
-  if (fields.length === 6 ? fields.slice(1).some((field) => field !== "*") : hour !== "*") return schedule;
-  const step = /^(?:\*|\*\/(\d+))$/.exec(fields[0]);
-  if (!step) return schedule;
-
-  const interval = Number(step[1] || 1);
-  const unit = fields.length === 6 ? "second" : "minute";
-  return interval === 1 ? "Every " + unit : "Every " + interval + " " + unit + "s";
-}
-
 const names = {
   succeeded: "Completed", failed: "Failed", interrupted: "Interrupted", queued: "Queued",
   running: "Running", cancelled: "Cancelled", disabled: "Disabled", ready: "Awaiting first run",
@@ -190,25 +174,102 @@ const failureLabel = (code) => failureLabels[code] || code || "—";
 const durationSeconds = (run) => run.started_at && run.finished_at
   ? (new Date(run.finished_at) - new Date(run.started_at)) / 1000
   : null;
-const durationLabel = (run) => durationSeconds(run)?.toFixed(1) ?? "—";
-const historyColumns = [
-  { key: "id", label: "Run", display: (run) => "#" + run.id + (run.scope ? " · Schedule " + run.scope : "") },
-  { key: "trigger", label: "Trigger", display: (run) => run.trigger === "manual" ? "Manual · " + run.requested_by : "Scheduled" },
-  { key: "status", label: "Status", display: (run) => names[run.status] || run.status },
-  { key: "created_at", label: "Created", display: (run) => dateTime(run.created_at), sort: (run) => run.created_at && Date.parse(run.created_at) },
-  { key: "started_at", label: "Started", display: (run) => dateTime(run.started_at), sort: (run) => run.started_at && Date.parse(run.started_at) },
-  { key: "finished_at", label: "Finished", display: (run) => dateTime(run.finished_at), sort: (run) => run.finished_at && Date.parse(run.finished_at) },
-  { key: "duration", label: "Duration", display: (run) => durationSeconds(run) == null ? "—" : durationLabel(run) + " s", sort: durationSeconds },
-  { key: "failure_code", label: "Failure", display: (run) => failureLabel(run.failure_code) },
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+const statusColors = {
+  succeeded: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
+  failed: "bg-red-500/15 text-red-800 dark:text-red-300",
+  running: "bg-blue-500/15 text-blue-800 dark:text-blue-300",
+  queued: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  interrupted: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+};
+
+function statusColumn(getStatus) {
+  const label = row => names[getStatus(row)] || getStatus(row) || "—";
+  return {
+    key: "status", label: "Status", width: 148, accessor: label, exportValue: label,
+    render: row => (
+      <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold [overflow-wrap:normal] ${statusColors[getStatus(row)] || "bg-stone-500/10"}`}>
+        {label(row)}
+      </span>
+    ),
+  };
+}
+
+function timestampColumn(key, label, defaultVisible = true) {
+  return {
+    key, label, defaultVisible, width: label.length > 13 ? 168 : 140, filterType: "date",
+    accessor: row => row[key] ? Date.parse(row[key]) : "",
+    exportValue: row => dateTime(row[key]),
+    render: row => {
+      if (!row[key] || !Number.isFinite(Date.parse(row[key]))) return "—";
+      const date = new Date(row[key]);
+      return <time dateTime={row[key]} className="block tabular-nums">
+        {date.toLocaleDateString()}
+        <span className="block text-xs text-[var(--text-muted)]">{date.toLocaleTimeString()}</span>
+      </time>;
+    },
+  };
+}
+
+function JobName({ job }) {
+  const information = jobInformation[job.key];
+  return (
+    <div className="whitespace-normal break-words py-1 text-left">
+      <span className="font-semibold">{job.name}</span>
+      {information && (
+        <>
+          <p className="mt-1 text-xs font-normal leading-4 text-[var(--text-muted)]">{information.summary}</p>
+          <details className="mt-1">
+            <summary className="cursor-pointer underline">{information.steps ? "Steps and impact" : "Impact if it stops"}</summary>
+            {information.steps && (
+              <>
+                {information.stepsLabel && <p className="mt-1 font-semibold">{information.stepsLabel}</p>}
+                <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                  {information.steps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+              </>
+            )}
+            <p className="mt-1"><strong>Impact if it stops</strong> · {information.impact}</p>
+          </details>
+        </>
+      )}
+    </div>
+  );
+}
+
+const jobColumns = [
+  { key: "name", label: "Job name", width: 340, locked: true, truncate: false, render: job => <JobName job={job} /> },
+  { key: "module", label: "Module", width: 136 },
+  statusColumn(jobStatus),
+  { key: "schedule", label: "Frequency", width: 138, accessor: job => frequencyLabel(job.schedule),
+    exportValue: job => frequencyLabel(job.schedule), render: job => <span title={job.schedule}>{frequencyLabel(job.schedule)}</span> },
+  timestampColumn("nextRun", "Next run"),
+  timestampColumn("last_success_at", "Last completion"),
+  timestampColumn("last_failure_at", "Last failure"),
+  timestampColumn("created_at", "Last run created", false),
+  timestampColumn("started_at", "Last start", false),
+  timestampColumn("finished_at", "Last end", false),
 ];
-const historyCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+const runLabel = run => "#" + run.id + (run.scope ? " · Schedule " + run.scope : "");
+const triggerLabel = run => run.trigger === "manual" ? "Manual · " + run.requested_by : "Scheduled";
+const historyColumns = [
+  { key: "id", label: "Run", width: 150, locked: true, filterType: "text", render: runLabel, exportValue: runLabel },
+  { key: "trigger", label: "Trigger", width: 165, accessor: triggerLabel, exportValue: triggerLabel },
+  statusColumn(run => run.status),
+  timestampColumn("created_at", "Created"),
+  timestampColumn("started_at", "Started"),
+  timestampColumn("finished_at", "Finished"),
+  { key: "duration", label: "Duration (s)", width: 128, filterType: "number", accessor: durationSeconds,
+    render: run => durationSeconds(run)?.toFixed(1) ?? "—", exportValue: run => durationSeconds(run) ?? "" },
+  { key: "failure_code", label: "Failure", width: 220, accessor: run => failureLabel(run.failure_code),
+    exportValue: run => failureLabel(run.failure_code) },
+];
 
 function RunHistory({ region, job, onClose }) {
   const dialogRef = useRef(null);
   const [cursors, setCursors] = useState([null]);
-  const [filters, setFilters] = useState({});
-  const [sort, setSort] = useState({ key: "id", direction: "descending" });
-
   useEffect(() => {
     dialogRef.current?.showModal();
   }, []);
@@ -217,80 +278,27 @@ function RunHistory({ region, job, onClose }) {
     { region, key: job.key, before }, { pollingInterval: before ? 0 : 5000 },
   );
   const rows = currentData?.data ?? [];
-  const sortColumn = historyColumns.find((column) => column.key === sort.key);
-  const sortValue = sortColumn.sort || sortColumn.display;
-  const visibleRows = rows.filter((run) => historyColumns.every(({ key, display }) =>
-    display(run).toLowerCase().includes((filters[key] || "").trim().toLowerCase()),
-  )).sort((left, right) => {
-    const a = sortValue(left);
-    const b = sortValue(right);
-    if (a == null || b == null) return Number(a == null) - Number(b == null);
-    const comparison = typeof a === "number" && typeof b === "number"
-      ? a - b
-      : historyCollator.compare(String(a), String(b));
-    return sort.direction === "ascending" ? comparison : -comparison;
-  });
-
-  function changeSort(key) {
-    setSort((current) => ({
-      key,
-      direction: current.key === key && current.direction === "ascending" ? "descending" : "ascending",
-    }));
-  }
-
-
+  const page = cursors.length;
   return (
     <dialog ref={dialogRef} onClose={onClose} aria-labelledby="job-history-title"
-      className="m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-xl border border-stone-200 bg-[var(--surface-app)] p-5 text-[var(--text-strong)] shadow-xl backdrop:bg-black/40">
+      className="m-auto max-h-[92dvh] w-[calc(100%-2rem)] max-w-[1440px] overflow-y-auto rounded-xl border border-stone-200 bg-[var(--surface-app)] p-5 text-[var(--text-strong)] shadow-xl backdrop:bg-black/40">
       <div className="flex items-start justify-between gap-4">
         <h2 id="job-history-title" className="text-lg font-semibold">{job.name} run history</h2>
-        <form method="dialog"><button type="submit" className="rounded border px-2 py-0.5 text-xs">Close</button></form>
+        <form method="dialog"><button type="submit" className="rounded border px-3 py-1 text-sm">Close</button></form>
       </div>
-      <p className="text-sm text-[var(--text-muted)]">Runs are kept for 14 days. Sorting and filters apply to the current page.</p>
+      <p className="mb-3 text-sm text-[var(--text-muted)]">Sorting, filters and exports apply to the current page of up to 50 runs.</p>
       {isError && <p role="alert">Run history could not be loaded.</p>}
-      {!isError && !rows.length && <p>{isFetching ? "Loading runs…" : "No runs recorded."}</p>}
-      {!!rows.length && (
-        <div className="overflow-x-auto">
-          <table className="mt-3 w-full text-left text-xs">
-            <thead>
-              <tr>
-                {historyColumns.map(({ key, label }) => (
-                  <th key={key} className="px-2 pb-1" aria-sort={sort.key === key ? sort.direction : undefined}>
-                    <button type="button" className="whitespace-nowrap underline" onClick={() => changeSort(key)}>
-                      {label}{sort.key === key && <span aria-hidden="true">{sort.direction === "ascending" ? " ↑" : " ↓"}</span>}
-                    </button>
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {historyColumns.map(({ key, label }) => (
-                  <td key={key} className="px-2 pb-2">
-                    <input type="search" aria-label={"Filter " + label} placeholder="Filter"
-                      className="w-full min-w-24 rounded border px-2 py-1"
-                      value={filters[key] || ""}
-                      onChange={(event) => setFilters({ ...filters, [key]: event.target.value })} />
-                  </td>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visibleRows.map((run) => (
-                <tr key={run.id} className="border-t border-stone-200">
-                  {historyColumns.map(({ key, display }) => <td key={key} className="p-2">{display(run)}</td>)}
-                </tr>
-              ))}
-              {!visibleRows.length && (
-                <tr><td colSpan={historyColumns.length} className="p-2">No runs on this page match the filters.</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <div className="mt-3 flex gap-3">
-        <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={!Object.values(filters).some(Boolean)} onClick={() => setFilters({})}>Clear filters</button>
-        <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={cursors.length === 1} onClick={() => setCursors(cursors.slice(0, -1))}>Newer</button>
-        <button type="button" className="underline disabled:no-underline disabled:opacity-50" disabled={rows.length < 50 || isFetching} onClick={() => setCursors([...cursors, rows.at(-1).id])}>Older</button>
+      {/* Keep grid menus inside the native dialog's interactive subtree. */}
+      <div data-app="admin" style={{ "--a-data-grid-max-height": "68dvh", "--a-data-grid-min-height": "260px" }}>
+        <AeroDataGrid columns={historyColumns} data={rows} rowKey={run => run.id}
+          prefsKey="control-job-history" exportFileName={job.key + "-runs-" + region + "-" + page}
+          exportTitle={job.name + " run history · " + region} loading={isFetching && !currentData}
+          emptyTitle={rows.length ? "No runs match these filters." : "No runs on this page."}
+          emptyHint="" pagination={historyPagination(cursors, rows, isFetching, setCursors)} />
       </div>
+      {page > 1 && !rows.length && !isFetching && (
+        <button type="button" className="underline" onClick={() => setCursors(cursors.slice(0, -1))}>Newer runs</button>
+      )}
     </dialog>
   );
 }
@@ -301,7 +309,7 @@ export default function BackgroundJobs() {
   const [scheduleEditor, setScheduleEditor] = useState(null);
   const [nameFilter, setNameFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
-  const [nameSort, setNameSort] = useState("ascending");
+  const scheduleDialog = useRef(null);
   const [notice, setNotice] = useState(null);
   const { data: regionData, isError: regionsFailed } = jobsApi.useBackgroundJobRegionsQuery();
   const regions = regionData?.data ?? [];
@@ -316,11 +324,17 @@ export default function BackgroundJobs() {
   const job = jobs.find(({ key }) => key === selectedJob);
   const search = nameFilter.trim().toLowerCase();
   // Empty while a region's backend is too old to send modules.
-  const modules = [...new Set(jobs.map((job) => job.module).filter(Boolean))].sort(historyCollator.compare);
+  const modules = [...new Set(jobs.map((job) => job.module).filter(Boolean))].sort(collator.compare);
   const activeModule = modules.includes(moduleFilter) ? moduleFilter : "";
   const visibleJobs = jobs
     .filter((job) => job.name.toLowerCase().includes(search) && (!activeModule || job.module === activeModule))
-    .sort((a, b) => historyCollator.compare(a.name, b.name) * (nameSort === "ascending" ? 1 : -1));
+    .sort((a, b) => collator.compare(a.name, b.name));
+
+  const editing = jobs.find(item => item.key === scheduleEditor?.key);
+  const editingKey = editing?.key;
+  useEffect(() => {
+    if (editingKey) scheduleDialog.current?.showModal();
+  }, [editingKey]);
 
   async function saveSchedule(key, schedule) {
     setNotice(null);
@@ -346,115 +360,88 @@ export default function BackgroundJobs() {
     }
   }
 
+  function rowActions(row) {
+    // The actions menu may stay open across a polling refresh.
+    const job = jobs.find(item => item.key === row.key);
+    if (!job) return null;
+    const busy = changing || requesting || savingSchedule;
+    return (
+      <>
+        <button type="button" className="icon-btn" aria-haspopup="dialog" aria-label="View history" title="View history"
+          onClick={() => setSelectedJob(job.key)}><FiClock /></button>
+        <button type="button" className="icon-btn" aria-label={job.enabled ? "Disable" : "Enable"} title={job.enabled ? "Disable" : "Enable"}
+          disabled={busy || !job.available} onClick={() => update(job, false)}>{job.enabled ? <FiPause /> : <FiPower />}</button>
+        {job.manual && <button type="button" className="icon-btn" aria-label="Run now" title="Run now"
+          disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => update(job, true)}><FiPlay /></button>}
+        {job.scheduleEditable && <button type="button" className="icon-btn" aria-label="Edit schedule" title="Edit schedule" aria-haspopup="dialog"
+          disabled={busy} onClick={() => { setNotice(null); setScheduleEditor({ key: job.key, value: job.schedule }); }}><FiEdit2 /></button>}
+      </>
+    );
+  }
+
   return (
-    <main className="space-y-5 p-5">
+    <section aria-label="Background Jobs" className="space-y-5 p-2 md:p-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-bold">Background Jobs</h1>
         <div className="flex flex-wrap items-center gap-4">
-        {!!modules.length && (
-          <label className="flex items-center gap-2">
-            Module
-            <select className="rounded-lg border border-stone-300 bg-transparent px-3 py-2" value={activeModule} onChange={(event) => setModuleFilter(event.target.value)}>
-              <option value="">All modules ({jobs.length})</option>
-              {modules.map((value) => <option key={value} value={value}>{value} ({jobs.filter((job) => job.module === value).length})</option>)}
-            </select>
-          </label>
-        )}
-        {!!regions.length && (
-          <label className="flex items-center gap-2">
-            Region
-            <select className="rounded-lg border border-stone-300 bg-transparent px-3 py-2" value={region} onChange={(event) => {
-              setSelectedRegion(event.target.value);
-              setSelectedJob("");
-              setScheduleEditor(null);
-              setNotice(null);
-            }}>
-              {regions.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
-          </label>
-        )}
+          <input type="search" aria-label="Filter by job name" placeholder="Filter by job name"
+            value={nameFilter} onChange={event => setNameFilter(event.target.value)}
+            className="max-w-full rounded-lg border border-stone-300 bg-transparent px-3 py-2" />
+          {!!modules.length && (
+            <label className="flex items-center gap-2">
+              Module
+              <select className="rounded-lg border border-stone-300 bg-transparent px-3 py-2" value={activeModule} onChange={(event) => setModuleFilter(event.target.value)}>
+                <option value="">All modules ({jobs.length})</option>
+                {modules.map((value) => <option key={value} value={value}>{value} ({jobs.filter((job) => job.module === value).length})</option>)}
+              </select>
+            </label>
+          )}
+          {!!regions.length && (
+            <label className="flex items-center gap-2">
+              Region
+              <select className="rounded-lg border border-stone-300 bg-transparent px-3 py-2" value={region} onChange={(event) => {
+                setSelectedRegion(event.target.value);
+                setSelectedJob("");
+                setScheduleEditor(null);
+                setNotice(null);
+              }}>
+                {regions.map((value) => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </label>
+          )}
         </div>
       </div>
-      {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {notice && !editing && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       {(regionsFailed || isError) && <p role="alert">Could not load background jobs. Check regional service availability and your access.</p>}
       {!regionsFailed && !isError && !jobs.length && <p>{isFetching || !regionData ? "Loading background jobs…" : "No jobs registered in this region."}</p>}
       {!!jobs.length && (
-        <div className="overflow-x-auto rounded-xl border border-stone-200">
-          <table className="w-full text-left text-xs">
-            <thead><tr><th scope="col" aria-sort={nameSort} className="p-2">
-              <button type="button" className="underline" onClick={() => setNameSort(nameSort === "ascending" ? "descending" : "ascending")}>
-                Job name <span aria-hidden="true">{nameSort === "ascending" ? "↑" : "↓"}</span>
-              </button>
-              <input type="search" aria-label="Filter by job name" placeholder="Filter by job name" value={nameFilter}
-                onChange={(event) => setNameFilter(event.target.value)} className="mt-1 block w-full rounded border px-2 py-1 font-normal" />
-            </th><th>Status</th><th>Frequency</th><th>Last run created</th><th>Last start</th><th>Last end</th><th>Last completion</th><th>Last failure</th><th>Next run</th><th>Actions</th></tr></thead>
-            <tbody>
-              {!visibleJobs.length && <tr><td colSpan={10} className="p-2">No jobs match these filters.</td></tr>}
-              {visibleJobs.map((job) => {
-                const information = jobInformation[job.key];
-                const status = job.running ? "running" : !job.available ? "unavailable" : !job.enabled ? "disabled" : job.queued ? "queued" : job.status || "ready";
-                return (
-                  <tr key={job.key} className="border-t border-stone-200">
-                    <td className="min-w-56 p-2 align-top">
-                      <span className="font-semibold">{job.name}</span>
-                      {job.module && <span className="ml-2 whitespace-nowrap rounded-full border border-stone-300 px-2 text-[var(--text-muted)]">{job.module}</span>}
-                      {information && (
-                        <>
-                          <p className="mt-0.5">{information.summary}</p>
-                          <details className="mt-1">
-                            <summary className="cursor-pointer underline">{information.steps ? "Steps and impact" : "Impact if it stops"}</summary>
-                            {information.steps && (
-                              <>
-                                {information.stepsLabel && <p className="mt-1 font-semibold">{information.stepsLabel}</p>}
-                                <ol className="mt-1 list-decimal space-y-0.5 pl-4">
-                                  {information.steps.map((step) => <li key={step}>{step}</li>)}
-                                </ol>
-                              </>
-                            )}
-                            <p className="mt-1"><strong>Impact if it stops</strong> · {information.impact}</p>
-                          </details>
-                        </>
-                      )}
-                    </td>
-                    <td>{names[status]}</td>
-                    <td title={job.schedule}>{frequencyLabel(job.schedule)}</td>
-                    <td>{dateTime(job.created_at)}</td>
-                    <td>{dateTime(job.started_at)}</td>
-                    <td>{dateTime(job.finished_at)}</td>
-                    <td>{dateTime(job.last_success_at)}</td>
-                    <td>{dateTime(job.last_failure_at)}</td>
-                    <td>{dateTime(job.nextRun)}</td>
-                    <td className="p-2">
-                      <div className="flex flex-wrap gap-1">
-                        <button type="button" className="rounded border px-1.5 py-0.5 text-xs" aria-haspopup="dialog" aria-label={"View run history for " + job.name} onClick={() => setSelectedJob(job.key)}>View history</button>
-                        <button type="button" className="rounded border px-1.5 py-0.5 text-xs disabled:opacity-50" disabled={changing || requesting || !job.available} onClick={() => update(job, false)}>{job.enabled ? "Disable" : "Enable"}</button>
-                        {job.manual && <button type="button" className="rounded border px-1.5 py-0.5 text-xs disabled:opacity-50" disabled={changing || requesting || !job.available || !job.enabled || job.queued} onClick={() => update(job, true)}>Run now</button>}
-                        {job.scheduleEditable && <button type="button" className="rounded border px-1.5 py-0.5 text-xs" disabled={savingSchedule} onClick={() => setScheduleEditor({ key: job.key, value: job.schedule })}>Edit schedule</button>}
-                      </div>
-                      {scheduleEditor?.key === job.key && (
-                        <form className="mt-2 space-y-1" onSubmit={(event) => { event.preventDefault(); void saveSchedule(job.key, scheduleEditor.value.trim()); }}>
-                          <label className="block">Cron schedule
-                            <input className="block w-full rounded border px-2 py-1 font-mono" value={scheduleEditor.value}
-                              onChange={(event) => setScheduleEditor({ key: job.key, value: event.target.value })}
-                              required maxLength={120} disabled={savingSchedule} />
-                          </label>
-                          <p>Uses the worker’s timezone. Default: <code>{job.defaultSchedule}</code></p>
-                          <div className="flex flex-wrap gap-1">
-                            <button type="submit" className="rounded border px-1.5 py-0.5" disabled={savingSchedule}>Save</button>
-                            <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => void saveSchedule(job.key, null)}>Restore default</button>
-                            <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => setScheduleEditor(null)}>Cancel</button>
-                          </div>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <AeroDataGrid key={region} columns={jobColumns} data={visibleJobs} rowKey={row => row.key}
+          prefsKey="control-background-jobs" exportFileName={"background-jobs-" + region}
+          exportTitle={"Background jobs · " + region} emptyTitle="No jobs match these filters."
+          actions actionColumnWidth={172} rowActions={rowActions} />
+      )}
+      {editing && (
+        <dialog ref={scheduleDialog} onClose={() => setScheduleEditor(null)} aria-labelledby="schedule-title"
+          onCancel={event => { if (savingSchedule) event.preventDefault(); }}
+          className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-stone-200 bg-[var(--surface-app)] p-5 text-sm text-[var(--text-strong)] shadow-xl backdrop:bg-black/40">
+          <h2 id="schedule-title" className="text-lg font-semibold">Edit schedule · {editing.name}</h2>
+          {notice?.error && <p role="alert">{notice.text}</p>}
+          <form className="mt-2 space-y-1" onSubmit={(event) => { event.preventDefault(); void saveSchedule(editing.key, scheduleEditor.value.trim()); }}>
+            <label className="block">Cron schedule
+              <input className="block w-full rounded border px-2 py-1 font-mono" value={scheduleEditor.value}
+                onChange={(event) => setScheduleEditor({ key: editing.key, value: event.target.value })}
+                required maxLength={120} disabled={savingSchedule} />
+            </label>
+            <p>Uses the worker’s timezone. Default: <code>{editing.defaultSchedule}</code></p>
+            <div className="flex flex-wrap gap-1">
+              <button type="submit" className="rounded border px-1.5 py-0.5" disabled={savingSchedule}>Save</button>
+              <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => void saveSchedule(editing.key, null)}>Restore default</button>
+              <button type="button" className="rounded border px-1.5 py-0.5" disabled={savingSchedule} onClick={() => scheduleDialog.current.close()}>Cancel</button>
+            </div>
+          </form>
+        </dialog>
       )}
       {job && <RunHistory key={region + "/" + job.key} region={region} job={job} onClose={() => setSelectedJob("")} />}
-    </main>
+    </section>
   );
 }

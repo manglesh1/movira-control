@@ -1,5 +1,4 @@
 import Tooltip from "../Tooltip";
-import SearchableSelect from "../common/SearchableSelect";
 // AeroDataGrid — reusable table card with the cashier-DNA chunky look.
 // One source of truth for tables in the admin redesign; pages pass column
 // definitions + data and get header / pagination / loading / empty states.
@@ -704,11 +703,18 @@ function AeroDataGrid({
       setColsOpen(false);
       setExportOpen(false);
     };
+    const onEscape = event => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeForViewportChange(event);
+    };
     if (colsOpen || exportOpen) {
+      document.addEventListener("keydown", onEscape);
       document.addEventListener("mousedown", handler);
       window.addEventListener("resize", closeForViewportChange);
       window.addEventListener("scroll", closeForViewportChange, true);
       return () => {
+        document.removeEventListener("keydown", onEscape);
         document.removeEventListener("mousedown", handler);
         window.removeEventListener("resize", closeForViewportChange);
         window.removeEventListener("scroll", closeForViewportChange, true);
@@ -730,7 +736,11 @@ function AeroDataGrid({
       if (inside(event) || event.target?.closest?.("[data-grid-floating-trigger]")) return;
       closeAll();
     };
-    const onKey = (event) => { if (event.key === "Escape") closeAll(); };
+    const onKey = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closeAll();
+    };
     const onScroll = (event) => { if (!inside(event)) closeAll(); };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -1109,14 +1119,14 @@ function AeroDataGrid({
         utilExportToPDF(pdfGroups.flatMap((group) => group.rows), visibleColumns, exportFileName, exportTitle || "", { groups: pdfGroups });
         return;
       }
-      const groupColumn = {
+      const exportGroupColumn = {
         key: "__groupLabel",
         label: groupColumn?.label || grouping?.exportColumnLabel || t("aero:group"),
         exportValue: (row) => row.__groupLabel,
       };
       const groupedExport = groups.flatMap((group) => group.rows.map((row) => ({ ...row, __groupLabel: group.label })));
-      if (format === "xlsx") utilExportToExcel(groupedExport, [groupColumn, ...visibleColumns], exportFileName);
-      else utilExportToCSV(groupedExport, [groupColumn, ...visibleColumns], exportFileName);
+      if (format === "xlsx") utilExportToExcel(groupedExport, [exportGroupColumn, ...visibleColumns], exportFileName);
+      else utilExportToCSV(groupedExport, [exportGroupColumn, ...visibleColumns], exportFileName);
       return;
     }
     if (format === "xlsx") utilExportToExcel(rows, visibleColumns, exportFileName);
@@ -2380,10 +2390,8 @@ function AeroDataGrid({
           {showPagination && (
             <span className="a-data-grid-footer__page-size">
               {t("aero:rows")}{" "}
-              <SearchableSelect
+              <select
                 className="a-data-grid-footer__page-size-select"
-                popoverClassName="searchable-select-popover--compact"
-                searchable={false}
                 aria-label={i18nT("aero:rowsPerPage")}
                 value={pageSize}
                 disabled={!canChangePageSize}
@@ -2392,7 +2400,7 @@ function AeroDataGrid({
                 {pageSizeOptions.map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
-              </SearchableSelect>
+              </select>
             </span>
           )}
           {hasTableTools && <div className="a-data-grid-footer__tools">{tableTools}</div>}

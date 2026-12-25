@@ -141,6 +141,8 @@
 
 [data-app="admin"] .a-data-grid-footer {
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  row-gap: 10px;
   border: 1px solid var(--border, var(--ink-100));
   border-top: 1.5px solid var(--ink-100);
   border-radius: 0 0 14px 14px;
@@ -155,6 +157,7 @@
 }
 
 [data-app="admin"] .a-data-grid-footer__page-size {
+  margin-left: 8px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -194,14 +197,15 @@
 
 [data-app="admin"] .a-data-grid-footer__tools {
   margin-left: auto;
-  min-width: 0;
+  flex: 0 0 auto;
+  max-width: 100%;
   display: flex;
   justify-content: flex-end;
 }
 
 [data-app="admin"] .a-data-grid-footer__tools .a-data-grid-toolbar__actions {
   width: 100%;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 [data-app="admin"] .a-compact-pager {
@@ -262,10 +266,41 @@
 }
 
 [data-app="admin"] .a-data-grid-card .a-table--header thead th {
-  position: static;
+  /* Anchor each column's menu and resize handle to its own header. */
+  position: relative;
 }
 
 [data-app="admin"] .a-data-grid-card .a-table__actions-cell {
   background: inherit;
   overflow: visible;
+}
+
+/* Control stacks grid rows as label/value cards on phones. Desktop column
+   widths would push their right-aligned values outside the card. */
+@media (max-width: 720px) {
+  [data-app="admin"] .a-card.a-data-grid-card .a-table--body {
+    width: 100% !important;
+  }
+
+  [data-app="admin"] .a-card.a-data-grid-card .a-table--body tr {
+    width: auto;
+    background: var(--surface-panel, #fff) !important;
+  }
+
+  [data-app="admin"] .a-card.a-data-grid-card .a-table--body td {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1200px) {
+  [data-app="admin"] .a-data-grid-table-shell.is-fit .a-table :is(th, td) {
+    padding-inline: 6px;
+  }
+
+  [data-app="admin"] .a-data-grid-table-shell.is-fit .a-table thead .a-data-grid-th__label {
+    white-space: normal;
+    line-height: 1.25;
+  }
 }

@@ -81,8 +81,8 @@ const jobInformation = {
     summary: "Processes pending Guest AI lead deliveries.",
     impact: "Staff may receive lead notifications late and miss timely follow-up.",
   },
-  "terminal-reconcile": {
-    summary: "Checks unresolved terminal payments and reconciles their recorded status.",
+  "terminal-sale-recovery": {
+    summary: "Asks Nuvei about unfinished terminal sales and retries missing reader acknowledgements. It never charges, cancels or voids.",
     impact: "Completed or failed terminal payments can remain pending in the app and require follow-up.",
   },
   "refund-recovery": {
@@ -180,6 +180,7 @@ const names = {
 };
 const failureLabels = {
   LEASE_EXPIRED: "Worker stopped reporting progress",
+  SERVER_STOPPED: "Stopped by a server restart",
   IMPORT_RECOVERY_FAILED: "One or more import recovery steps failed",
   SLOT_GENERATION_FAILED: "Slot generation failed",
   SLOT_EXTENSION_FAILED: "Slot auto-extension failed",
@@ -299,6 +300,7 @@ export default function BackgroundJobs() {
   const [selectedJob, setSelectedJob] = useState("");
   const [scheduleEditor, setScheduleEditor] = useState(null);
   const [nameFilter, setNameFilter] = useState("");
+  const [moduleFilter, setModuleFilter] = useState("");
   const [nameSort, setNameSort] = useState("ascending");
   const [notice, setNotice] = useState(null);
   const { data: regionData, isError: regionsFailed } = jobsApi.useBackgroundJobRegionsQuery();
@@ -313,8 +315,11 @@ export default function BackgroundJobs() {
   const jobs = currentData?.data ?? [];
   const job = jobs.find(({ key }) => key === selectedJob);
   const search = nameFilter.trim().toLowerCase();
+  // Empty while a region's backend is too old to send modules.
+  const modules = [...new Set(jobs.map((job) => job.module).filter(Boolean))].sort(historyCollator.compare);
+  const activeModule = modules.includes(moduleFilter) ? moduleFilter : "";
   const visibleJobs = jobs
-    .filter(({ name }) => name.toLowerCase().includes(search))
+    .filter((job) => job.name.toLowerCase().includes(search) && (!activeModule || job.module === activeModule))
     .sort((a, b) => historyCollator.compare(a.name, b.name) * (nameSort === "ascending" ? 1 : -1));
 
   async function saveSchedule(key, schedule) {
@@ -345,6 +350,16 @@ export default function BackgroundJobs() {
     <main className="space-y-5 p-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-bold">Background Jobs</h1>
+        <div className="flex flex-wrap items-center gap-4">
+        {!!modules.length && (
+          <label className="flex items-center gap-2">
+            Module
+            <select className="rounded-lg border border-stone-300 bg-transparent px-3 py-2" value={activeModule} onChange={(event) => setModuleFilter(event.target.value)}>
+              <option value="">All modules ({jobs.length})</option>
+              {modules.map((value) => <option key={value} value={value}>{value} ({jobs.filter((job) => job.module === value).length})</option>)}
+            </select>
+          </label>
+        )}
         {!!regions.length && (
           <label className="flex items-center gap-2">
             Region
@@ -358,6 +373,7 @@ export default function BackgroundJobs() {
             </select>
           </label>
         )}
+        </div>
       </div>
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       {(regionsFailed || isError) && <p role="alert">Could not load background jobs. Check regional service availability and your access.</p>}
@@ -373,7 +389,7 @@ export default function BackgroundJobs() {
                 onChange={(event) => setNameFilter(event.target.value)} className="mt-1 block w-full rounded border px-2 py-1 font-normal" />
             </th><th>Status</th><th>Frequency</th><th>Last run created</th><th>Last start</th><th>Last end</th><th>Last completion</th><th>Last failure</th><th>Next run</th><th>Actions</th></tr></thead>
             <tbody>
-              {!visibleJobs.length && <tr><td colSpan={10} className="p-2">No jobs match that name.</td></tr>}
+              {!visibleJobs.length && <tr><td colSpan={10} className="p-2">No jobs match these filters.</td></tr>}
               {visibleJobs.map((job) => {
                 const information = jobInformation[job.key];
                 const status = job.running ? "running" : !job.available ? "unavailable" : !job.enabled ? "disabled" : job.queued ? "queued" : job.status || "ready";
@@ -381,6 +397,7 @@ export default function BackgroundJobs() {
                   <tr key={job.key} className="border-t border-stone-200">
                     <td className="min-w-56 p-2 align-top">
                       <span className="font-semibold">{job.name}</span>
+                      {job.module && <span className="ml-2 whitespace-nowrap rounded-full border border-stone-300 px-2 text-[var(--text-muted)]">{job.module}</span>}
                       {information && (
                         <>
                           <p className="mt-0.5">{information.summary}</p>

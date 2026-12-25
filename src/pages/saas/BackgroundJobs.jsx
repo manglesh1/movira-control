@@ -86,12 +86,8 @@ const jobInformation = {
     impact: "Completed or failed terminal payments can remain pending in the app and require follow-up.",
   },
   "refund-recovery": {
-    summary: "Reconciles due refunds whose provider outcome needs confirmation.",
+    summary: "Recovers interrupted refunds and voids and retries missing terminal acknowledgements.",
     impact: "Refund records can remain pending after the provider has processed them.",
-  },
-  "terminal-returns": {
-    summary: "Refreshes terminal return outcomes and processes due refund work handled by this worker.",
-    impact: "Returns and refunds can sit in a pending state longer.",
   },
   "authorized-capture": {
     summary: "Processes eligible payment authorizations that still need capture or reconciliation.",

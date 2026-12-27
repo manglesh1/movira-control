@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
-import { FiActivity, FiCalendar, FiCreditCard, FiDollarSign, FiGrid, FiLayers, FiLogOut, FiSettings, FiSliders, FiLifeBuoy, FiDatabase, FiMail, FiFolder, FiClock } from "react-icons/fi";
+import { FiActivity, FiCalendar, FiCreditCard, FiDollarSign, FiGrid, FiLayers, FiLogOut, FiSettings, FiSliders, FiLifeBuoy, FiDatabase, FiMail, FiFolder, FiClock, FiTag } from "react-icons/fi";
 import { logout } from "../features/auth/authSlice";
 import { useLogoutMutation } from "../features/auth/authApi";
 import { canAccessPolicy, isSuperAdmin } from "../auth/access";
@@ -15,6 +15,7 @@ const navItems = [
   { to: "/movira-control/payments/gateways", label: "Gateways", icon: FiSettings, policy: "gateways" },
   { to: "/movira-control/support", label: "Support", icon: FiLifeBuoy, policy: "support" },
   { to: "/movira-control/payroll-rules", label: "Payroll rules", icon: FiClock, policy: "payrollRules" },
+  { to: "/movira-control/product-types", label: "Product types", icon: FiTag, policy: "productTypes" },
   { to: "/movira-control/transfers", label: "Transfers", icon: FiDatabase, policy: "transfers" },
   { to: "/movira-control/email", label: "Email", icon: FiMail, policy: "settings", superAdminOnly: true },
   { to: "/movira-control/agents", label: "Agents", icon: FiCalendar, policy: "agents", superAdminOnly: true },

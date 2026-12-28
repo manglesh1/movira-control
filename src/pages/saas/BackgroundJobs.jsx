@@ -1,9 +1,12 @@
+import JobRunDialog from "./JobRunDialog";
 import JobScheduleDialog from "./JobScheduleDialog";
-import { useEffect, useRef, useState } from "react";
-import { FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FiCalendar, FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
 import AeroDataGrid from "../../components/aero/AeroDataGrid";
 import "../../components/aero/controlGridLayout.css";
 import { dateTime, frequencyLabel, historyPagination, jobStatus } from "../../features/saas/backgroundJobGrid";
+import { runCoverage } from "../../features/saas/jobRunParameters";
+import { useSupportLocationsQuery } from "../../features/support/supportApi";
 import { baseApi } from "../../api/baseApi";
 
 const root = "/saas/background-jobs";
@@ -28,7 +31,7 @@ const jobsApi = baseApi.injectEndpoints({
       }),
     }),
     runBackgroundJob: builder.mutation({
-      query: ({ region, key }) => ({ url: root + "/" + region + "/" + key + "/run", method: "POST" }),
+      query: ({ region, key, parameters }) => ({ url: root + "/" + region + "/" + key + "/run", method: "POST", body: parameters }),
     }),
   }),
 });
@@ -169,6 +172,8 @@ const failureLabels = {
   IMPORT_RECOVERY_FAILED: "One or more import recovery steps failed",
   SLOT_GENERATION_FAILED: "Slot generation failed",
   SLOT_EXTENSION_FAILED: "Slot auto-extension failed",
+  ANALYTICS_CRM_SYNC_OFF: "CRM summaries are turned off on this server",
+  CRM_TABLES_MISSING: "This server has no CRM data",
 };
 const failureLabel = (code) => failureLabels[code] || code || "—";
 
@@ -253,11 +258,15 @@ const jobColumns = [
   timestampColumn("finished_at", "Last end", false),
 ];
 
-const runLabel = run => "#" + run.id + (run.scope ? " · Schedule " + run.scope : "");
+// Runs for chosen dates or a location have the scope "parameters".
+const runLabel = run => "#" + run.id + (run.scope && !run.parameters ? " · Schedule " + run.scope : "");
 const triggerLabel = run => run.trigger === "manual" ? "Manual · " + run.requested_by : "Scheduled";
-const historyColumns = [
+const historyColumns = locationName => [
   { key: "id", label: "Run", width: 150, locked: true, filterType: "text", render: runLabel, exportValue: runLabel },
   { key: "trigger", label: "Trigger", width: 165, accessor: triggerLabel, exportValue: triggerLabel },
+  { key: "parameters", label: "Dates and location", width: 230, truncate: false,
+    accessor: run => runCoverage(run.parameters, locationName), exportValue: run => runCoverage(run.parameters, locationName),
+    render: run => runCoverage(run.parameters, locationName) || "—" },
   statusColumn(run => run.status),
   timestampColumn("created_at", "Created"),
   timestampColumn("started_at", "Started"),
@@ -268,8 +277,9 @@ const historyColumns = [
     exportValue: run => failureLabel(run.failure_code) },
 ];
 
-function RunHistory({ region, job, onClose }) {
+function RunHistory({ region, job, locationName, onClose }) {
   const dialogRef = useRef(null);
+  const columns = useMemo(() => historyColumns(locationName), [locationName]);
   const [cursors, setCursors] = useState([null]);
   useEffect(() => {
     dialogRef.current?.showModal();
@@ -291,7 +301,7 @@ function RunHistory({ region, job, onClose }) {
       {isError && <p role="alert">Run history could not be loaded.</p>}
       {/* Keep grid menus inside the native dialog's interactive subtree. */}
       <div data-app="admin" style={{ "--a-data-grid-max-height": "68dvh", "--a-data-grid-min-height": "260px" }}>
-        <AeroDataGrid columns={historyColumns} data={rows} rowKey={run => run.id}
+        <AeroDataGrid columns={columns} data={rows} rowKey={run => run.id}
           prefsKey="control-job-history" exportFileName={job.key + "-runs-" + region + "-" + page}
           exportTitle={job.name + " run history · " + region} loading={isFetching && !currentData}
           emptyTitle={rows.length ? "No runs match these filters." : "No runs on this page."}
@@ -308,6 +318,7 @@ export default function BackgroundJobs() {
   const [selectedRegion, setSelectedRegion] = useState("");
   const [selectedJob, setSelectedJob] = useState("");
   const [scheduleEditor, setScheduleEditor] = useState(null);
+  const [runEditor, setRunEditor] = useState(null);
   const [nameFilter, setNameFilter] = useState("");
   const [moduleFilter, setModuleFilter] = useState("");
   const [notice, setNotice] = useState(null);
@@ -331,6 +342,26 @@ export default function BackgroundJobs() {
     .sort((a, b) => collator.compare(a.name, b.name));
 
   const editing = jobs.find(item => item.key === scheduleEditor);
+  const choosing = jobs.find(item => item.key === runEditor);
+  // This list is of the first region, the one Control itself runs in. Another
+  // region's parks have their own numbers.
+  const ownRegion = region === regions[0];
+  const { data: locationData, isError: locationsFailed } = useSupportLocationsQuery(undefined, { skip: !ownRegion || !(choosing || job) });
+  const locations = locationData?.data;
+  const locationName = useCallback(id => (ownRegion && locations?.find(park => park.locationId === id)?.legalBusinessName)
+    || "Location " + id, [ownRegion, locations]);
+
+  async function runWith(job, parameters) {
+    setNotice(null);
+    try {
+      await run({ region, key: job.key, parameters }).unwrap();
+      setRunEditor(null);
+      setNotice({ text: job.name + " queued · " + runCoverage(parameters, locationName) });
+      void refetch();
+    } catch (error) {
+      setNotice({ error: true, text: error?.data?.message || "The job could not be started." });
+    }
+  }
 
   async function saveSchedule(key, schedule) {
     setNotice(null);
@@ -369,6 +400,8 @@ export default function BackgroundJobs() {
           disabled={busy || !job.available} onClick={() => update(job, false)}>{job.enabled ? <FiPause /> : <FiPower />}</button>
         {job.manual && <button type="button" className="icon-btn" aria-label="Run now" title="Run now"
           disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => update(job, true)}><FiPlay /></button>}
+        {job.takesParameters && <button type="button" className="icon-btn" aria-label="Run for past dates" title="Run for past dates" aria-haspopup="dialog"
+          disabled={busy || !job.available || !job.enabled || job.queued} onClick={() => { setNotice(null); setRunEditor(job.key); }}><FiCalendar /></button>}
         {job.scheduleEditable && <button type="button" className="icon-btn" aria-label="Edit schedule" title="Edit schedule" aria-haspopup="dialog"
           disabled={busy} onClick={() => { setNotice(null); setScheduleEditor(job.key); }}><FiEdit2 /></button>}
       </>
@@ -399,6 +432,7 @@ export default function BackgroundJobs() {
                 setSelectedRegion(event.target.value);
                 setSelectedJob("");
                 setScheduleEditor(null);
+                setRunEditor(null);
                 setNotice(null);
               }}>
                 {regions.map((value) => <option key={value} value={value}>{value}</option>)}
@@ -407,14 +441,14 @@ export default function BackgroundJobs() {
           )}
         </div>
       </div>
-      {notice && !editing && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {notice && !editing && !choosing && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       {(regionsFailed || isError) && <p role="alert">Could not load background jobs. Check regional service availability and your access.</p>}
       {!regionsFailed && !isError && !jobs.length && <p>{isFetching || !regionData ? "Loading background jobs…" : "No jobs registered in this region."}</p>}
       {!!jobs.length && (
         <AeroDataGrid key={region} columns={jobColumns} data={visibleJobs} rowKey={row => row.key}
           prefsKey="control-background-jobs" exportFileName={"background-jobs-" + region}
           exportTitle={"Background jobs · " + region} emptyTitle="No jobs match these filters."
-          actions actionColumnWidth={172} rowActions={rowActions} />
+          actions actionColumnWidth={208} rowActions={rowActions} />
       )}
       {editing && (
         <JobScheduleDialog key={editing.key} job={editing} saving={savingSchedule}
@@ -422,7 +456,14 @@ export default function BackgroundJobs() {
           onClose={() => { setNotice(null); setScheduleEditor(null); }}
           onSave={value => saveSchedule(editing.key, value)} />
       )}
-      {job && <RunHistory key={region + "/" + job.key} region={region} job={job} onClose={() => setSelectedJob("")} />}
+      {choosing && (
+        <JobRunDialog key={choosing.key} job={choosing} locations={ownRegion ? locations ?? [] : null}
+          locationsFailed={ownRegion && locationsFailed} locationName={locationName} saving={requesting}
+          error={notice?.error ? notice.text : null} onEdit={() => setNotice(null)}
+          onClose={() => { setNotice(null); setRunEditor(null); }}
+          onRun={parameters => runWith(choosing, parameters)} />
+      )}
+      {job && <RunHistory key={region + "/" + job.key} region={region} job={job} locationName={locationName} onClose={() => setSelectedJob("")} />}
     </section>
   );
 }

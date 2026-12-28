@@ -49,7 +49,11 @@
 .job-schedule .js-cancel, .job-schedule .js-save { padding: 0 16px; min-height: 42px; }
 .job-schedule .js-save { background: #11784c; color: white; }
 .job-schedule .js-save:enabled:hover { background: #0c613d; }
+.job-schedule .js-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.job-schedule .js-location { margin-top: 16px; }
+.job-schedule .js-end { margin-left: auto; }
 @media (max-width: 500px) {
+  .job-schedule .js-dates { grid-template-columns: 1fr; }
   .job-schedule header, .job-schedule footer { padding: 16px; }
   .job-schedule fieldset { margin: 16px; }
   .job-schedule .js-options { grid-template-columns: repeat(3, 1fr); }

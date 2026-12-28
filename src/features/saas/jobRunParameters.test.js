@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runBody, runCoverage, runProblem } from "./jobRunParameters.js";
+
+test("only filled-in fields are sent", () => {
+  assert.deepEqual(runBody({ from: "2026-01-01", to: "2026-01-31", locationId: "3" }), { from: "2026-01-01", to: "2026-01-31", locationId: 3 });
+  assert.deepEqual(runBody({ from: "2026-01-01", to: "", locationId: "" }), { from: "2026-01-01" });
+  assert.deepEqual(runBody({ from: "", to: "", locationId: "2" }), { locationId: 2 });
+});
+
+test("an incomplete form says what is missing", () => {
+  assert.match(runProblem({ from: "", to: "", locationId: "" }), /dates, a location/);
+  assert.match(runProblem({ from: "", to: "2026-01-01", locationId: "" }), /start date/);
+  assert.match(runProblem({ from: "2026-01-02", to: "2026-01-01", locationId: "" }), /on or after/);
+  assert.match(runProblem({ from: "2026-01-02", to: "", locationId: "x" }), /number/);
+  assert.equal(runProblem({ from: "2026-01-01", to: "2026-01-01", locationId: "" }), null);
+  assert.equal(runProblem({ from: "", to: "", locationId: "2" }), null);
+});
+
+test("coverage names the location and counts both end days, also across a clock change", () => {
+  const name = id => "Park " + id;
+  assert.equal(runCoverage(null), "");
+  assert.equal(runCoverage({ from: "2026-03-01", to: "2026-03-31", locationId: 3 }, name), "Park 3 · 2026-03-01 to 2026-03-31 (31 days)");
+  assert.equal(runCoverage({ from: "2026-03-01", to: "2026-03-01", locationId: null }), "All locations · 2026-03-01");
+  assert.equal(runCoverage({ from: "2026-03-01", to: null, locationId: null }), "All locations · 2026-03-01 to today");
+  assert.equal(runCoverage({ from: null, to: null, locationId: 3 }), "Location 3 · Usual nightly dates");
+});

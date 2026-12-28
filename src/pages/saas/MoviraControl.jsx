@@ -2047,18 +2047,15 @@ export function ParkForm() {
   const [createCustomerOwner, createCustomerState] = useCreateSaasCustomerOwnerMutation();
   const [resendOwnerAccess, resendOwnerAccessState] = useResendSaasOwnerAccessMutation();
   const [updatePark, updateState] = useUpdateSaasParkMutation();
-  const customerUsers = useMemo(
-    () =>
-      createdCustomer &&
-      !users.some(
-        (user) =>
-          String(user.user_id || user.userId || user.id) ===
-          String(createdCustomer.userId || createdCustomer.id)
-      )
-        ? [...users, createdCustomer]
-        : users,
-    [createdCustomer, users]
-  );
+  // The users list covers one park only, so add this park's own owner.
+  const parkOwner = isEdit ? data?.park?.ownerUser : null;
+  const customerUsers = useMemo(() => {
+    const idOf = (user) => String(user.user_id || user.userId || user.id);
+    return [parkOwner, createdCustomer].reduce(
+      (list, extra) => (extra && !list.some((user) => idOf(user) === idOf(extra)) ? [...list, extra] : list),
+      users
+    );
+  }, [createdCustomer, parkOwner, users]);
   const selectedCustomer = customerUsers.find((user) => String(user.user_id || user.userId || user.id) === String(form.ownerUserId));
   const selectedCustomerName = getUserName(selectedCustomer) || form.owner || "No customer selected";
   const selectedCustomerEmail = selectedCustomer?.email || form.ownerEmail || "Select or create an owner account";

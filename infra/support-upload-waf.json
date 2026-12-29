@@ -1,0 +1,178 @@
+{
+  "managedRuleGroup": {
+    "VendorName": "AWS",
+    "Name": "AWSManagedRulesCommonRuleSet",
+    "RuleActionOverrides": [
+      {
+        "Name": "SizeRestrictions_BODY",
+        "ActionToUse": {
+          "Count": {}
+        }
+      },
+      {
+        "Name": "CrossSiteScripting_BODY",
+        "ActionToUse": {
+          "Count": {}
+        }
+      }
+    ]
+  },
+  "enforcementRules": [
+    {
+      "Name": "EnforceBodySizeExceptSupportUploads",
+      "Priority": 2,
+      "Statement": {
+        "AndStatement": {
+          "Statements": [
+            {
+              "LabelMatchStatement": {
+                "Scope": "LABEL",
+                "Key": "awswaf:managed:aws:core-rule-set:SizeRestrictions_Body"
+              }
+            },
+            {
+              "NotStatement": {
+                "Statement": {
+                  "AndStatement": {
+                    "Statements": [
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^POST$",
+                          "FieldToMatch": {
+                            "Method": {}
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "NONE"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^/api/control/saas/support/tickets/[0-9]+/messages$",
+                          "FieldToMatch": {
+                            "UriPath": {}
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "NONE"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^multipart/form-data(?:[ \\t]*;|$)",
+                          "FieldToMatch": {
+                            "SingleHeader": {
+                              "Name": "content-type"
+                            }
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "LOWERCASE"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "Action": {
+        "Block": {}
+      },
+      "VisibilityConfig": {
+        "SampledRequestsEnabled": true,
+        "CloudWatchMetricsEnabled": true,
+        "MetricName": "EnforceBodySizeExceptSupportUploads"
+      }
+    },
+    {
+      "Name": "EnforceXssBodyExceptSupportUploads",
+      "Priority": 3,
+      "Statement": {
+        "AndStatement": {
+          "Statements": [
+            {
+              "LabelMatchStatement": {
+                "Scope": "LABEL",
+                "Key": "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
+              }
+            },
+            {
+              "NotStatement": {
+                "Statement": {
+                  "AndStatement": {
+                    "Statements": [
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^POST$",
+                          "FieldToMatch": {
+                            "Method": {}
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "NONE"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^/api/control/saas/support/tickets/[0-9]+/messages$",
+                          "FieldToMatch": {
+                            "UriPath": {}
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "NONE"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "RegexMatchStatement": {
+                          "RegexString": "^multipart/form-data(?:[ \\t]*;|$)",
+                          "FieldToMatch": {
+                            "SingleHeader": {
+                              "Name": "content-type"
+                            }
+                          },
+                          "TextTransformations": [
+                            {
+                              "Priority": 0,
+                              "Type": "LOWERCASE"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "Action": {
+        "Block": {}
+      },
+      "VisibilityConfig": {
+        "SampledRequestsEnabled": true,
+        "CloudWatchMetricsEnabled": true,
+        "MetricName": "EnforceXssBodyExceptSupportUploads"
+      }
+    }
+  ]
+}

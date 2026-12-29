@@ -53,7 +53,7 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Test deployment verification
-        run: node --test scripts/verify-deployment.test.mjs
+        run: node --test scripts/verify-deployment.test.mjs scripts/support-upload-waf.test.mjs
 
       - name: Stamp build provenance
         run: |

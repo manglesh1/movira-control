@@ -80,6 +80,7 @@ function Evidence({ file }) {
 }
 function ReplyForm({id, onNotice}) {
  const [reply,{isLoading:sending}] = useReplyControlTicketMutation();
+ const activeReply = useRef(null);
  const [message,setMessage] = useState('');
  const [internal,setInternal] = useState(false);
  const [files,setFiles] = useState([]);
@@ -96,18 +97,22 @@ function ReplyForm({id, onNotice}) {
  }
  async function submitReply(event) {
   event.preventDefault();
+  if (activeReply.current) return;
   // Resolving is its own status step (Status dropdown → Resolved), not a side effect of sending.
   const body = new FormData();
   body.append('message',message);
   body.append('internalNote',String(internal));
   files.forEach(file=>body.append('files',file));
+  const request = reply({id,body});
+  activeReply.current = request;
   try {
-   await withTimeout(reply({id,body}).unwrap(), REPLY_TIMEOUT_MS, REPLY_TIMEOUT_MESSAGE);
+   await withTimeout(request.unwrap(), REPLY_TIMEOUT_MS, REPLY_TIMEOUT_MESSAGE, () => request.abort());
    setMessage('');
    setFiles([]);
    setFailure('');
    onNotice(internal?'Internal note saved.':'Reply sent to the client.');
   } catch(cause) { setFailure(cause?.code === 'REPLY_TIMEOUT' ? cause.message : error(cause)); }
+  finally { if (activeReply.current === request) activeReply.current = null; }
  }
  return <form onSubmit={submitReply}><Field label={internal?'Internal note':'Public reply'}><textarea disabled={sending} rows="4" maxLength="4000" value={message} onChange={e=>setMessage(e.target.value)} placeholder={internal?'Only your support team can see this note.':'This reply will be visible to the client in Movira.'}/></Field><Field label="Add screenshots or files"><input type="file" multiple disabled={sending} accept="image/png,image/jpeg,image/webp,application/pdf" onChange={pickFiles}/></Field>
   <small>Choose up to 5 files together or add more in another selection. 5 MB each, 10 MB total.</small>

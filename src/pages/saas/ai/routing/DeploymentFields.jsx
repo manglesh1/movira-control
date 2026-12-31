@@ -29,8 +29,7 @@ export default function DeploymentFields({ slot, config, keys, onKey, onChange, 
           <input type="password" maxLength={512} autoComplete="new-password" value={keys[item.provider] || ""}
             placeholder={saved ? "Saved · enter to replace" : item.provider === "local" ? "Optional" : "Enter provider key"}
             onChange={e => onKey(item.provider, e.target.value)}/>
-          <small>{keys[item.provider] ? "New key entered" : saved ? config.own_keys?.includes(item.provider) ?
-            "Agent key saved" : "Location key saved" : item.provider === "local" ? "Local endpoint" : "Key required"}</small>
+          <small>{keys[item.provider] ? "New key entered" : saved ? "Saved at " + (config.sources?.[item.provider] || "location") : item.provider === "local" ? "Local endpoint" : "Key required"}</small>
         </label>}
     </> : <div className="route-empty"><FiGitBranch/><b>Fallback is off</b><small>Select a provider to add a backup model.</small></div>}
   </fieldset>;

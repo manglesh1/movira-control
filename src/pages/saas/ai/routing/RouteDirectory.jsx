@@ -4,9 +4,13 @@ import { FiChevronRight, FiSliders, FiCpu, FiGitBranch, FiAlertTriangle } from "
 import { agents, providers } from "../agentRegistry";
 import "./routing.css";
 
+export const sharedRoutes = [
+  { id: "global", name: "Global defaults", icon: FiSliders },
+  { id: "organization", name: "Organization defaults", icon: FiSliders },
+];
 const defaults = { id: "", name: "Location defaults", icon: FiSliders };
 export function RouteDirectory({ data, value, onChange, busy, models = false }) {
-  const items = models ? [defaults, ...agents.filter(a=>a.id!=="image")] : agents;
+  const items = models ? [...(data?.parents ? sharedRoutes : []), defaults, ...agents.filter(a=>a.id!=="image" || data?.parents)] : agents;
   return <nav className="ai-box route-directory" aria-label={models ? "Model settings for" : "Choose agent"}>
     <div className="route-directory-head"><h3>{models ? "Model routes" : "All agents"}</h3><span>{items.length}</span></div>
     <label className="route-mobile">{models ? "Model settings for" : "Choose agent"}
@@ -15,11 +19,11 @@ export function RouteDirectory({ data, value, onChange, busy, models = false }) 
       </AiSelect>
     </label>
     <div className="route-options">{items.map(item => {
-      const route = item.id ? data?.agents?.[item.id] : data;
+      const route = item.id ? data?.parents?.[item.id] || data?.agents?.[item.id] : data;
       return <button type="button" key={item.id} disabled={busy} aria-pressed={value === item.id}
         onClick={() => onChange(item.id)}>
         <RouteIcon item={item}/>
-        <span><b>{item.name}</b><small>{models ? route?.primary?.model || (route ? "Not configured" : "Unavailable") : item.source}</small></span>
+        <span><b>{item.name}</b><small>{models ? item.id === "image" ? "OpenAI credential" : route?.primary?.model || (route ? "Not configured" : "Unavailable") : item.source}</small></span>
         {route && !route.primary ? <FiAlertTriangle aria-label="Missing primary model" className="warn"/> : <FiChevronRight/>}
       </button>;
     })}</div>

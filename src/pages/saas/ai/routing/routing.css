@@ -111,3 +111,8 @@
   .route-mobile { grid-template-columns:minmax(0,1fr);gap:5px; }
   .route-layout :is(input,select) { font-size:16px; }
 }
+
+.route-editor .credential-row { padding:14px 0; border-bottom:1px solid var(--stroke-soft); }
+.credential-row form { margin-top:12px; }
+.credential-row input { min-width:0; flex:1; padding:10px; border:1px solid var(--stroke-soft); border-radius:8px; background:var(--surface-panel); color:inherit; }
+.route-editor > .route-switch { margin:16px 0; }

@@ -168,7 +168,7 @@ function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent,
     {page === "AI feedback" && <StaffReviews scope={query} onBusy={onBusy} onDirty={onDirty} dirty={dirty} busy={busy}/>}
     {page === "Access & security" && <AccessPanel scope={scope} onBusy={onBusy}/>}
     {page === "Agents" && <AgentPanel {...props}/>}
-    {page === "Models" && (gatewayError || <ModelGateway agent={routeAgent} setAgent={id => { setRouteAgent(id); if (id) setAgent(id); }} dirty={dirty} busy={busy} {...query} data={data} refreshHistory={models.refetch} onBusy={onBusy} onDirty={onDirty}/>)}
+    {page === "Models" && (gatewayError || <ModelGateway agent={routeAgent} setAgent={id => { setRouteAgent(id); if (id && !["global", "organization"].includes(id)) setAgent(id); }} dirty={dirty} busy={busy} {...query} data={data} refreshHistory={models.refetch} onBusy={onBusy} onDirty={onDirty}/>)}
     {page === "Usage & quotas" && <div className="uq-workspace uq-console">
       <nav aria-label="Usage sections" className="dash-sections uq-tabs">
         {usageSections.map(([name, Icon]) =>

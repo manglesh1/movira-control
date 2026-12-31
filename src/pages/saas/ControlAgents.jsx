@@ -11,7 +11,8 @@ import { useState } from "react";
 import { FiMessageSquare, FiActivity, FiShield, FiBookOpen, FiBox, FiCpu, FiGrid, FiList, FiRefreshCw } from "react-icons/fi";
 import PageLayout from "../../layouts/PageLayout";
 import SubscriptionAllowance from "./ai/SubscriptionAllowance";
-import { useGetAiAllowanceQuery, useGetAiScopesQuery, useGetAiOverviewQuery, useGetCalendarAgentLocationsQuery, useGetModelStatusQuery } from "../../features/saas/moviraControlApi";
+import RequestLimits from "./ai/RequestLimits";
+import { useGetRequestLimitsQuery, useGetAiAllowanceQuery, useGetAiScopesQuery, useGetAiOverviewQuery, useGetCalendarAgentLocationsQuery, useGetModelStatusQuery } from "../../features/saas/moviraControlApi";
 import ModelGateway from "./ModelGateway";
 import { Attempts, ShadowQuota } from "./ai/Usage";
 import { AgentPanel, Knowledge, Requests } from "./ai/AgentPanels";
@@ -113,6 +114,7 @@ const knowledgeSections = [
 const usageSections = [
   ["Billing periods", FiCalendar, "Review organization usage, reconcile statements and close a month."],
   ["Subscription & pricing", FiCreditCard, "Set shared allowances, location limits and estimated model costs."],
+  ["Request limits", FiSliders, "Control Movira AI requests at this location. These limits apply even in shadow billing mode."],
   ["Gateway limits", FiSliders, "Monitor token reservations and control when generation stops."],
   ["Creative services", FiImage, "Manage image and text formatting attempts separately."],
   ["Requests", FiBarChart2, "Compare request volume and measured tokens by operation."],
@@ -127,13 +129,14 @@ function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent,
   const usagePage = page === "Usage & quotas";
   const overview = useGetAiOverviewQuery(query, { ...options, skip: !dashboard && !(usagePage && usageTab === "Requests") });
   const allowance = useGetAiAllowanceQuery(query, { ...options, skip: !usagePage || !["Billing periods", "Subscription & pricing"].includes(usageTab) });
+  const limits = useGetRequestLimitsQuery(query, { ...options, skip: !usagePage || usageTab !== "Request limits" });
   const models = useGetModelStatusQuery(query, { ...options, skip: !dashboard && !(usagePage && usageTab === "Gateway limits") && page !== "Models" });
   const calendar = useGetCalendarAgentLocationsQuery(query, { ...options, skip: !dashboard });
   const data = models.isError ? null : models.currentData;
   const usage = overview.isError ? null : overview.currentData;
   const operations = usage?.operations ?? (usage ? Object.entries(usage.counts || {}).map(([operation, count]) => ({ operation, count })) : null);
   const enabled = calendar.isError || !calendar.currentData ? null : calendar.currentData.some(row => String(row.venue_id) === locationId);
-  const queries = [models, overview, calendar, allowance].filter(q => !q.isUninitialized);
+  const queries = [models, overview, calendar, allowance, limits].filter(q => !q.isUninitialized);
   const refreshing = queries.some(q => q.isFetching);
 
   const refresh = () => {
@@ -141,7 +144,7 @@ function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent,
 
   };
 
-  const activeQuery = usagePage && usageTab === "Requests" ? overview :
+  const activeQuery = usagePage && usageTab === "Request limits" ? limits : usagePage && usageTab === "Requests" ? overview :
     usagePage && usageTab === "Subscription & pricing" ? allowance : models;
   const updated = activeQuery.fulfilledTimeStamp;
   const props = { scope, busy, operations, data, enabled, go, agent, setAgent, onBusy };
@@ -180,6 +183,7 @@ function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent,
       {usageTab === "Subscription & pricing" && <SubscriptionAllowance query={allowance} scope={scope} busy={busy} dirty={dirty} onBusy={onBusy} onDirty={onDirty}/>}
       {usageTab === "Creative services" && <AccessPanel limitsOnly scope={scope} onBusy={onBusy} onDirty={onDirty} dirty={dirty}/>}
       {usageTab === "Requests" && <Requests summary operations={operations} loading={overview.isLoading}/>}
+      {usageTab === "Request limits" && <RequestLimits key={organizationId + "-" + locationId} scope={query} query={limits} onDirty={onDirty} onBusy={onBusy}/>}
       {usageTab === "Gateway limits" && (gatewayError || <ShadowQuota initialMonth={usageMonth} data={data} scope={scope} refresh={models.refetch} onBusy={onBusy} onDirty={onDirty} dirty={dirty} busy={busy}/>)}
     </div>}
     {page === "Knowledge" && <div className="ai-knowledge-workspace uq-workspace">

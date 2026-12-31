@@ -69,6 +69,17 @@ export const moviraControlApi = baseApi.enhanceEndpoints({addTagTypes:["ControlH
         url: `/saas/agents/models/${locationId}/cancel`, params:{organizationId}, method:"POST", body
       }),
     }),
+    getRequestLimits: builder.query({
+      query: ({ organizationId, locationId }) => ({
+        url: `/saas/agents/request-limits/${locationId}`, params: { organizationId },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    saveRequestLimits: builder.mutation({
+      query: ({ organizationId, locationId, values, revision }) => ({
+        url: `/saas/agents/request-limits/${locationId}`, params: { organizationId }, method: "PUT", body: { revision, values },
+      }),
+    }),
     getModelStatus: builder.query({
       query: ({ organizationId, locationId }) => ({
         url: `/saas/agents/models/${locationId}`, params: { organizationId },
@@ -609,6 +620,7 @@ export const {
   useGetCalendarAgentLocationsQuery,
   useGetAiScopesQuery,
   useGetAiAccessQuery, useUpdateAiAccessMutation,
+  useGetRequestLimitsQuery, useSaveRequestLimitsMutation,
   useGetModelStatusQuery,
   useGetAiPeriodQuery,
   useAiStatementMutation,

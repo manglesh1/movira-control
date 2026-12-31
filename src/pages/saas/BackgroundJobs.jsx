@@ -399,8 +399,8 @@ export default function BackgroundJobs() {
         <button type="button" className="icon-btn" aria-label={job.enabled ? "Disable" : "Enable"} title={job.enabled ? "Disable" : "Enable"}
           disabled={busy || !job.available} onClick={() => update(job, false)}>{job.enabled ? <FiPause /> : <FiPower />}</button>
         {job.manual && <button type="button" className="icon-btn" aria-label="Run now" title="Run now"
-          disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => update(job, true)}><FiPlay /></button>}
-        {job.takesParameters && <button type="button" className="icon-btn" aria-label="Run for past dates" title="Run for past dates" aria-haspopup="dialog"
+          disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => { if (job.key === "ledger-sweep" && job.takesParameters) { setNotice(null); setRunEditor(job.key); } else update(job, true); }}><FiPlay /></button>}
+        {job.takesParameters && <button type="button" className="icon-btn" aria-label="Run with parameters" title="Run with parameters" aria-haspopup="dialog"
           disabled={busy || !job.available || !job.enabled || job.queued} onClick={() => { setNotice(null); setRunEditor(job.key); }}><FiCalendar /></button>}
         {job.scheduleEditable && <button type="button" className="icon-btn" aria-label="Edit schedule" title="Edit schedule" aria-haspopup="dialog"
           disabled={busy} onClick={() => { setNotice(null); setScheduleEditor(job.key); }}><FiEdit2 /></button>}
@@ -461,7 +461,8 @@ export default function BackgroundJobs() {
           locationsFailed={ownRegion && locationsFailed} locationName={locationName} saving={requesting}
           error={notice?.error ? notice.text : null} onEdit={() => setNotice(null)}
           onClose={() => { setNotice(null); setRunEditor(null); }}
-          onRun={parameters => runWith(choosing, parameters)} />
+          onRun={parameters => runWith(choosing, parameters)}
+          onRegularRun={() => { setRunEditor(null); update(choosing, true); }} />
       )}
       {job && <RunHistory key={region + "/" + job.key} region={region} job={job} locationName={locationName} onClose={() => setSelectedJob("")} />}
     </section>

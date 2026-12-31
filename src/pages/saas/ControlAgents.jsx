@@ -1,77 +1,201 @@
+import { FiCalendar, FiCreditCard, FiSliders, FiImage, FiBarChart2 } from "react-icons/fi";
+import { useEffect } from "react";
+import { Sections } from "./ai/ActivityList";
+import AiSelect from "./ai/AiSelect";
+import ConfirmAction from "./ai/ConfirmAction";
+import StaffReviews from "./ai/StaffReviews";
+import AccessPanel from "./ai/AccessPanel";
+import BillingPeriods from "./ai/BillingPeriods";
+import { createElement } from "react";
 import { useState } from "react";
-import { toast } from "sonner";
+import { FiMessageSquare, FiActivity, FiShield, FiBookOpen, FiBox, FiCpu, FiGrid, FiList, FiRefreshCw } from "react-icons/fi";
 import PageLayout from "../../layouts/PageLayout";
-import {
-  useGetCalendarAgentLocationsQuery,
-  useGetSaasParksQuery,
-  useSaveCalendarAgentLocationMutation,
-} from "../../features/saas/moviraControlApi";
+import SubscriptionAllowance from "./ai/SubscriptionAllowance";
+import { useGetAiAllowanceQuery, useGetAiScopesQuery, useGetAiOverviewQuery, useGetCalendarAgentLocationsQuery, useGetModelStatusQuery } from "../../features/saas/moviraControlApi";
+import ModelGateway from "./ModelGateway";
+import { Attempts, ShadowQuota } from "./ai/Usage";
+import { AgentPanel, Knowledge, Requests } from "./ai/AgentPanels";
+import GuestKnowledge from "./ai/knowledge/GuestKnowledge";
+import Creative from "./ai/knowledge/Creative";
+import Policies from "./ai/knowledge/Policies";
+import KnowledgeSync from "./ai/knowledge/KnowledgeSync";
+import Overview from "./ai/Overview";
+import "./ai/control.css";
+import "./ai/dashboard.css";
+import "./ai/usage.css";
+import WorkflowMonitor from "./ai/WorkflowMonitor";
+
+const sectionHelp = {
+  Overview: "Monitor requests, token use and model availability for this location.",
+  Agents: "Review each agent and open its configuration.",
+  Models: "Set location defaults and choose which agents use their own models.",
+  "Usage & quotas": "Review billing periods, allowances and request history.",
+  Knowledge: "Manage policy overrides, guest content and knowledge sources.",
+  "AI feedback": "Review answers, investigate errors and track corrections.",
+  "Jobs & audit": "Trace workflows and inspect individual provider attempts.",
+  "Access & security": "Manage access and review security events.",
+};
+
+const tabs = [
+  ["Overview", FiGrid], ["Agents", FiBox], ["Models", FiCpu],
+  ["Usage & quotas", FiActivity], ["Knowledge", FiBookOpen], ["AI feedback", FiMessageSquare], ["Jobs & audit", FiList], ["Access & security", FiShield],
+];
+
+import { useConfirmAction } from "./ai/useConfirmAction";
+import "./ai/workspace.css";
 
 export default function ControlAgents() {
-  const [page, setPage] = useState(1);
-  const [locationId, setLocationId] = useState("");
-  const parks = useGetSaasParksQuery({ page, limit: 25 });
-  const locations = useGetCalendarAgentLocationsQuery();
-  const [saveLocation, saveState] = useSaveCalendarAgentLocationMutation();
-  const agentLocations = locations.data || [];
-  const configured = agentLocations.find((location) => location.venue_id && String(location.venue_id) === locationId);
-  const loading = parks.isFetching || locations.isFetching;
-  const error = parks.error || locations.error;
-  const selectClass = "mt-1 block w-full rounded-lg border border-(--stroke-soft) bg-(--surface-input) p-2.5";
+  return <ConfirmAction><ControlContent /></ConfirmAction>;
+}
 
-  async function save(event) {
-    event.preventDefault();
-    try {
-      await saveLocation({ locationId }).unwrap();
-      toast.success("Location enabled.");
-    } catch (failure) {
-      toast.error(failure.data?.message || "Could not enable this location.");
+function ControlContent() {
+  const ask = useConfirmAction();
+  const scopes = useGetAiScopesQuery(undefined, { refetchOnMountOrArgChange: true });
+  const rows = scopes.currentData || [];
+  const [selection, select] = useState(null);
+  const [page, setPage] = useState("Overview");
+  const [usageTab, setUsageTab] = useState("Billing periods");
+  const [usageMonth, setUsageMonth] = useState("");
+  const [agent, setAgent] = useState("staff");
+  const [routeAgent, setRouteAgent] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const organizations = new Map(rows.map(row => [row.organizationId, row.organization]));
+  const scope = selection ? rows.find(row => row.organizationId === selection.organizationId && row.locationId === selection.locationId) : rows[0];
+  const locations = rows.filter(row => row.organizationId === scope?.organizationId);
+  async function change(next, target = page, section, month) {
+    if (busy || !next || (next === scope && page === target)) return;
+    if (dirty && !await ask("Leaving " + page + " will discard unsaved edits for " + scope.name + ".")) return;
+    if (target === "Usage & quotas") {
+      setUsageTab(section || "Billing periods");
+      setUsageMonth(month || "");
     }
+    if (target === "Models" && page !== "Models") setRouteAgent(page === "Agents" ? agent : "");
+    setDirty(false);
+    select(next);
+    setPage(target);
+    if (target !== page) window.scrollTo({ top: 0, behavior: "instant" });
   }
-
-  return (
-    <PageLayout heading="Agents" breadcrumb={[{ label: "Movira Control", link: "/movira-control/parks" }, { label: "Agents" }]}>
-      <section className="max-w-3xl space-y-4 rounded-xl border border-(--stroke-soft) bg-(--surface-card) p-5">
-        <h2 className="text-xl font-bold">Location</h2>
-        {error && (
-          <div className="flex flex-wrap items-center gap-3" role="alert">
-            <span>{error.data?.message || "Could not load locations."}</span>
-            <button type="button" className="a-btn a-btn--ghost" onClick={() => { parks.refetch(); locations.refetch(); }}>Retry</button>
-          </div>
-        )}
-        <form className="space-y-4" onSubmit={save}>
-          <label className="block">Choose a location
-            <select className={selectClass} value={locationId} onChange={(event) => setLocationId(event.target.value)} required>
-              <option value="">{loading ? "Loading locations…" : "Choose a location"}</option>
-              {(parks.currentData?.parks || []).map((park) => (
-                <option key={park.locationId} value={park.locationId}>{park.name} (#{park.locationId})</option>
-              ))}
-            </select>
-          </label>
-          {(page > 1 || parks.currentData?.pagination?.totalPages > 1) && (
-            <div className="flex items-center gap-3">
-              <button className="a-btn a-btn--ghost" type="button" disabled={loading || page <= 1} onClick={() => { setLocationId(""); setPage(page - 1); }}>Previous</button>
-              <span>Page {page}</span>
-              <button className="a-btn a-btn--ghost" type="button" disabled={loading || page >= (parks.currentData?.pagination?.totalPages || 1)} onClick={() => { setLocationId(""); setPage(page + 1); }}>Next</button>
-            </div>
-          )}
-          {configured
-            ? <p role="status">Enabled. Use this location in Calendar Sources and Marketing Calendar.</p>
-            : <button className="a-btn a-btn--primary" type="submit" disabled={!locationId || loading || Boolean(error) || saveState.isLoading}>
-              {saveState.isLoading ? "Enabling…" : "Enable location"}
-            </button>}
-        </form>
-        <div className="space-y-2 border-t border-(--stroke-soft) pt-4">
-          <h3 className="font-semibold">Configured locations</h3>
-          {agentLocations.some((location) => location.venue_id) ? (
-            <ul className="space-y-1">
-              {agentLocations.filter((location) => location.venue_id).map((location) => (
-                <li key={location.id}>{location.name} · Movira ID {location.venue_id}</li>
-              ))}
-            </ul>
-          ) : !loading && !error && <p>No locations configured yet.</p>}
+  return <PageLayout heading="AI Control" sectionKicker="Movira Control" topButton={scope && !scopes.isError && (
+        <div className="ai-scope ai-header-scope">
+          <label><span>Organization<span className="ac-scope-id"> #{scope.organizationId}</span></span><AiSelect aria-label="Organization" disabled={busy} value={scope.organizationId}
+            onChange={e => change(rows.find(row => row.organizationId === e.target.value))}>
+            {Array.from(organizations, ([id, name]) => <option value={id} key={id}>{name} (#{id})</option>)}
+          </AiSelect></label>
+          <label><span>Location<span className="ac-scope-id"> #{scope.locationId}</span></span><AiSelect aria-label="Location" disabled={busy} value={scope.locationId}
+            onChange={e => change(locations.find(row => row.locationId === e.target.value))}>
+            {locations.map(row => <option value={row.locationId} key={row.locationId}>{row.name} (#{row.locationId})</option>)}
+          </AiSelect></label>
         </div>
-      </section>
-    </PageLayout>
-  );
+  )}>
+    <div className="ai-control">
+      {scopes.isError || (!scopes.isLoading && !scope) ? <section className="ai-box" role="alert">
+        Active locations unavailable. <button className="a-btn a-btn--ghost" onClick={() => { select(null); scopes.refetch(); }}>Reload locations</button>
+      </section> : !scope ? <p>Loading locationsâ€¦</p> : <>
+        <nav aria-label="AI Control" className="ai-tabs">{tabs.map(([name, Icon]) =>
+          <button key={name} disabled={busy} aria-current={page === name ? "page" : undefined} onClick={() => change(scope, name)}>{createElement(Icon)}{name}</button>
+        )}</nav>
+        <Workspace key={scope.organizationId + "/" + scope.locationId} scope={scope} page={page} routeAgent={routeAgent} setRouteAgent={setRouteAgent}
+          usageTab={usageTab} usageMonth={usageMonth} setUsageTab={setUsageTab} go={(target, section, month) => change(scope, target, section, month)} agent={agent} setAgent={setAgent} busy={busy} dirty={dirty} onBusy={setBusy} onDirty={setDirty}/>
+      </>}
+    </div>
+  </PageLayout>;
+}
+
+const knowledgeSections = [
+  ["Policies", FiShield],
+  ["Product design", FiImage],
+  ["Guest content", FiMessageSquare],
+  ["Sync status", FiRefreshCw],
+  ["Agent sources", FiBookOpen],
+];
+
+const usageSections = [
+  ["Billing periods", FiCalendar, "Review organization usage, reconcile statements and close a month."],
+  ["Subscription & pricing", FiCreditCard, "Set shared allowances, location limits and estimated model costs."],
+  ["Gateway limits", FiSliders, "Monitor token reservations and control when generation stops."],
+  ["Creative services", FiImage, "Manage image and text formatting attempts separately."],
+  ["Requests", FiBarChart2, "Compare request volume and measured tokens by operation."],
+];
+
+function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent, setRouteAgent, go, agent, setAgent, busy, dirty, onBusy, onDirty }) {
+  const { organizationId, locationId } = scope;
+  const query = { organizationId, locationId };
+  const options = { refetchOnMountOrArgChange: true };
+  const [jobsTab, setJobsTab] = useState("Workflows");
+  const dashboard = page === "Overview" || page === "Agents";
+  const usagePage = page === "Usage & quotas";
+  const overview = useGetAiOverviewQuery(query, { ...options, skip: !dashboard && !(usagePage && usageTab === "Requests") });
+  const allowance = useGetAiAllowanceQuery(query, { ...options, skip: !usagePage || !["Billing periods", "Subscription & pricing"].includes(usageTab) });
+  const models = useGetModelStatusQuery(query, { ...options, skip: !dashboard && !(usagePage && usageTab === "Gateway limits") && page !== "Models" });
+  const calendar = useGetCalendarAgentLocationsQuery(query, { ...options, skip: !dashboard });
+  const data = models.isError ? null : models.currentData;
+  const usage = overview.isError ? null : overview.currentData;
+  const operations = usage?.operations ?? (usage ? Object.entries(usage.counts || {}).map(([operation, count]) => ({ operation, count })) : null);
+  const enabled = calendar.isError || !calendar.currentData ? null : calendar.currentData.some(row => String(row.venue_id) === locationId);
+  const queries = [models, overview, calendar, allowance].filter(q => !q.isUninitialized);
+  const refreshing = queries.some(q => q.isFetching);
+
+  const refresh = () => {
+    queries.forEach(q => q.refetch());
+
+  };
+
+  const activeQuery = usagePage && usageTab === "Requests" ? overview :
+    usagePage && usageTab === "Subscription & pricing" ? allowance : models;
+  const updated = activeQuery.fulfilledTimeStamp;
+  const props = { scope, busy, operations, data, enabled, go, agent, setAgent, onBusy };
+  const ask = useConfirmAction();
+  const [knowledgeTab, selectKnowledge] = useState("Policies");
+  useEffect(()=>{
+    if (page==="Knowledge" && ["image","formatting"].includes(agent)) selectKnowledge("Product design");
+  },[page,agent]);
+  async function switchKnowledge(name) {
+    if (name === knowledgeTab || busy) return;
+    if (dirty && !await ask("Unsaved edits in " + knowledgeTab + " will be lost.")) return;
+    onDirty(false);
+    selectKnowledge(name);
+  }
+  const gatewayError = !data && <p role="status">{models.isFetching ? "Loading model routeâ€¦" : models.error?.data?.message || "Gateway unavailable for this location."}</p>;
+  return <>
+    <header className="ai-title ac-page-title"><div><h2>{page}{page === "Overview" && data?.shadow_quota && <span className="dash-mode"><FiShield/>{data.shadow_quota.mode === "enforce" ? "Gateway limits enforced" : "Shadow mode"}</span>}</h2><p>{sectionHelp[page]}</p></div>
+      {page !== "Jobs & audit" && page !== "AI feedback" && page !== "Access & security" && page !== "Knowledge" && !(page === "Usage & quotas" && ["Billing periods","Creative services"].includes(usageTab)) && <div className="dash-refresh">{updated && !activeQuery.isError && <small>Updated {new Date(updated).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</small>}<button className="a-btn a-btn--ghost" disabled={busy || refreshing || dirty} onClick={refresh}><FiRefreshCw/>{refreshing ? "Refreshingâ€¦" : "Refresh"}</button></div>}
+    </header>
+    {page === "Overview" && <Overview {...props} loading={models.isLoading} gatewayFailed={models.isError} overviewFailed={overview.isError}/>}
+    {page === "AI feedback" && <StaffReviews scope={query} onBusy={onBusy} onDirty={onDirty} dirty={dirty} busy={busy}/>}
+    {page === "Access & security" && <AccessPanel scope={scope} onBusy={onBusy}/>}
+    {page === "Agents" && <AgentPanel {...props}/>}
+    {page === "Models" && (gatewayError || <ModelGateway agent={routeAgent} setAgent={id => { setRouteAgent(id); if (id) setAgent(id); }} dirty={dirty} busy={busy} {...query} data={data} refreshHistory={models.refetch} onBusy={onBusy} onDirty={onDirty}/>)}
+    {page === "Usage & quotas" && <div className="uq-workspace uq-console">
+      <nav aria-label="Usage sections" className="dash-sections uq-tabs">
+        {usageSections.map(([name, Icon]) =>
+          <button key={name} disabled={busy} aria-pressed={name === usageTab} onClick={async () => {
+            if (name === usageTab || (dirty && !await ask("Unsaved edits in " + usageTab + " will be lost."))) return;
+            onDirty(false);
+            setUsageTab(name);
+          }}><Icon aria-hidden="true"/>{name}</button>)}
+      </nav>
+      <p className="uq-context">{usageSections.find(([name]) => name === usageTab)?.[2]}</p>
+      {usageTab === "Billing periods" && <BillingPeriods initialMonth={usageMonth} refreshAllowance={allowance.refetch} scope={scope} busy={busy} dirty={dirty} onBusy={onBusy} onDirty={onDirty}/>}
+      {usageTab === "Subscription & pricing" && <SubscriptionAllowance query={allowance} scope={scope} busy={busy} dirty={dirty} onBusy={onBusy} onDirty={onDirty}/>}
+      {usageTab === "Creative services" && <AccessPanel limitsOnly scope={scope} onBusy={onBusy} onDirty={onDirty} dirty={dirty}/>}
+      {usageTab === "Requests" && <Requests summary operations={operations} loading={overview.isLoading}/>}
+      {usageTab === "Gateway limits" && (gatewayError || <ShadowQuota initialMonth={usageMonth} data={data} scope={scope} refresh={models.refetch} onBusy={onBusy} onDirty={onDirty} dirty={dirty} busy={busy}/>)}
+    </div>}
+    {page === "Knowledge" && <div className="ai-knowledge-workspace uq-workspace">
+      <nav className="dash-sections uq-tabs" aria-label="Knowledge sections">
+        {knowledgeSections.map(([name, Icon]) =>
+          <button key={name} disabled={busy} aria-pressed={name === knowledgeTab} onClick={() => switchKnowledge(name)}><Icon aria-hidden="true"/>{name}</button>)}
+      </nav>
+      {knowledgeTab === "Product design" && <Creative key={scope.organizationId+":"+locationId} scope={scope} busy={busy} onBusy={onBusy} onDirty={onDirty}/>}
+      {knowledgeTab === "Policies" && <Policies key={scope.organizationId+":"+locationId} scope={scope} busy={busy} dirty={dirty} onBusy={onBusy} onDirty={onDirty}/>}
+      {knowledgeTab === "Sync status" && <KnowledgeSync scope={scope} onBusy={onBusy} dirty={dirty} busy={busy}/>}
+      {knowledgeTab === "Guest content" && <GuestKnowledge scope={scope} onDirty={onDirty} onBusy={onBusy} dirty={dirty}/>}
+      {knowledgeTab === "Agent sources" && <Knowledge {...props}/>}
+    </div>}
+    {page === "Jobs & audit" && <>
+      <Sections label="Job sections" names={["Workflows", "Provider attempts"]} active={jobsTab} select={setJobsTab}/>
+      {jobsTab === "Workflows" ? <WorkflowMonitor scope={scope}/> : <Attempts scope={scope}/>}
+    </>}
+  </>;
 }

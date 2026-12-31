@@ -4,4 +4,3 @@ export function column(key, label, render, width = 155) {
 
 export const timestamp = column("created_at", "Created", row =>
   <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString()}</time>, 185);
-

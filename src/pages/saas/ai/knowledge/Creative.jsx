@@ -154,4 +154,3 @@ export default function Creative({ scope, busy, onDirty, onBusy }) {
   </section>;
 
 }
-

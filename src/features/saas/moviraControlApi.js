@@ -4,20 +4,119 @@ import { paymentConfigPaths } from "./paymentConfigPaths";
 const locationHeaders = (locationId) =>
   Number(locationId) > 0 ? { "X-Location-Id": String(locationId) } : {};
 
-export const moviraControlApi = baseApi.injectEndpoints({
+export const moviraControlApi = baseApi.enhanceEndpoints({addTagTypes:["ControlHistory"]}).injectEndpoints({
   overrideExisting: import.meta.env.DEV,
   endpoints: (builder) => ({
     getCalendarAgentLocations: builder.query({
-      query: () => "/saas/agents/calendar/locations",
+      query: ({ locationId, organizationId }) => ({
+        url: `/saas/agents/calendar/locations/${locationId}`, params: { organizationId },
+      }),
       transformResponse: (response) => response.data,
       providesTags: [{ type: "SaasControl", id: "calendar-agent-locations" }],
     }),
-    saveCalendarAgentLocation: builder.mutation({
-      query: ({ locationId }) => ({
-        url: `/saas/agents/calendar/locations/${encodeURIComponent(locationId)}`,
-        method: "PUT",
+    getAiPeriod: builder.query({
+      query: ({ organizationId, locationId, month, recheck }) => ({
+        url: `/saas/agents/allowance/${locationId}/periods/${month}`, params: { organizationId, recheck },
       }),
-      invalidatesTags: [{ type: "SaasControl", id: "calendar-agent-locations" }],
+      keepUnusedDataFor: 0,
+    }),
+    aiStatement: builder.mutation({
+      query: ({ organizationId, locationId, month, action, body }) => ({
+        url: `/saas/agents/allowance/${locationId}/periods/${month}/statement/${action}`,
+        params: { organizationId }, method: "POST", body,
+      }),
+    }),
+    closeAiPeriod: builder.mutation({
+      query: ({ organizationId, locationId, month, digest }) => ({
+        url: `/saas/agents/allowance/${locationId}/periods/${month}`, params: { organizationId },
+        method: "POST", body: { digest },
+      }),
+    }),
+    getAiAllowance: builder.query({
+      query: ({ organizationId, locationId }) => ({
+        url: `/saas/agents/allowance/${locationId}`, params: { organizationId },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    saveAiAllowance: builder.mutation({
+      query: ({ organizationId, locationId, body }) => ({
+        url: `/saas/agents/allowance/${locationId}`, params: { organizationId }, method: "PUT", body,
+      }),
+    }),
+    saveAiPricing: builder.mutation({
+      query: ({ organizationId, locationId, body, period }) => ({
+        url: `/saas/agents/allowance/${locationId}${period ? "/periods/" + period : ""}/pricing`, params: { organizationId }, method: "PUT", body,
+      }),
+    }),
+    getControlHistory: builder.query({
+      providesTags: ["ControlHistory"],
+      query: ({ locationId, ...params }) => {
+        const access = ["active", "revoked", "events"].includes(params.kind);
+        return { url: '/saas/agents/' + (access ? 'access' : 'models') + '/' + locationId, params };
+      },
+      keepUnusedDataFor: 0,
+    }),
+    getAiAccess: builder.query({
+      query: ({organizationId,locationId}) => ({url:`/saas/agents/access/${locationId}`, params:{organizationId,summary:true}}),
+      keepUnusedDataFor:0,
+    }),
+    updateAiAccess: builder.mutation({
+      invalidatesTags: ["ControlHistory"],
+      query: ({organizationId,locationId,body}) => ({url:`/saas/agents/access/${locationId}`, params:{organizationId},method:"POST",body}),
+    }),
+    cancelWorkflow: builder.mutation({
+      query: ({organizationId,locationId,...body}) => ({
+        url: `/saas/agents/models/${locationId}/cancel`, params:{organizationId}, method:"POST", body
+      }),
+    }),
+    getRequestLimits: builder.query({
+      query: ({ organizationId, locationId }) => ({
+        url: `/saas/agents/request-limits/${locationId}`, params: { organizationId },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    saveRequestLimits: builder.mutation({
+      query: ({ organizationId, locationId, values, revision }) => ({
+        url: `/saas/agents/request-limits/${locationId}`, params: { organizationId }, method: "PUT", body: { revision, values },
+      }),
+    }),
+    getModelStatus: builder.query({
+      query: ({ organizationId, locationId }) => ({
+        url: `/saas/agents/models/${locationId}`, params: { organizationId },
+      }),
+      keepUnusedDataFor: 0,
+    }),
+    getAiScopes: builder.query({
+      query: () => "/saas/agents/scopes",
+      transformResponse: response => response.data,
+    }),
+    collectAgentFeedback: builder.mutation({
+      query: ({ organizationId, locationId, ...body }) => ({
+        url: `/saas/agents/feedback/${locationId}`, params: { organizationId }, method: "POST", body,
+      }),
+    }),
+    staffReviews: builder.query({
+      query: ({ organizationId, locationId, ...body }) => ({
+        url: `/saas/agents/staff-reviews/${locationId}`, params: { organizationId }, method: "POST", body,
+      }),
+      keepUnusedDataFor: 0,
+      transformResponse: response => response.data,
+    }),
+    reviewStaffAnswer: builder.mutation({
+      query: ({ organizationId, locationId, ...body }) => ({
+        url: `/saas/agents/staff-reviews/${locationId}/decision`, params: { organizationId }, method: "POST", body,
+      }),
+    }),
+    replayFeedback: builder.mutation({
+      query: ({ organizationId, locationId, ...body }) => ({
+        url: `/saas/agents/staff-reviews/${locationId}/replay`, params: { organizationId }, method: "POST", body,
+      }),
+    }),
+    getAiOverview: builder.query({
+      query: ({ organizationId, locationId }) => ({
+        url: `/saas/agents/ai-overview/${locationId}`, params: { organizationId },
+      }),
+      transformResponse: (response) => response.data,
     }),
     getCustomerAuth: builder.query({
       query: (locationId) => locationId ? `/saas/parks/${locationId}/customer-auth` : "/saas/customer-auth",
@@ -517,8 +616,25 @@ export const moviraControlApi = baseApi.injectEndpoints({
 export const {
   useGetCustomerAuthQuery,
   useSaveCustomerAuthMutation,
+
   useGetCalendarAgentLocationsQuery,
-  useSaveCalendarAgentLocationMutation,
+  useGetAiScopesQuery,
+  useGetAiAccessQuery, useUpdateAiAccessMutation,
+  useGetRequestLimitsQuery, useSaveRequestLimitsMutation,
+  useGetModelStatusQuery,
+  useGetAiPeriodQuery,
+  useAiStatementMutation,
+  useCloseAiPeriodMutation,
+  useGetAiAllowanceQuery,
+  useSaveAiAllowanceMutation,
+  useSaveAiPricingMutation,
+  useGetAiOverviewQuery,
+  useCollectAgentFeedbackMutation,
+  useStaffReviewsQuery,
+  useLazyStaffReviewsQuery,
+  useReviewStaffAnswerMutation,
+  useReplayFeedbackMutation,
+
   useGetSaasPlatformSettingsQuery,
   useUpdateSaasPlatformSettingsMutation,
   useGetSaasParksQuery,

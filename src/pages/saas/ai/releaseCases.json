@@ -1,0 +1,27 @@
+[
+  {
+    "agent": "scheduling",
+    "question": "{\"roster\":[{\"ref\":1,\"minimum\":0,\"maximum\":480}],\"days\":[{\"day\":\"2027-01-04\",\"week\":\"2027-01-04\",\"holiday\":false,\"closed\":false,\"bookings\":1,\"comparable_visits\":null}],\"slots\":[{\"day\":\"2027-01-04\",\"position\":1,\"start\":\"10:00\",\"end\":\"13:00\",\"minutes\":180,\"paid\":180,\"source\":\"booking\",\"options\":[{\"ref\":1,\"scheduled\":0,\"preference\":1,\"available\":true,\"leave\":false,\"recommended\":true}]}],\"preferences\":true,\"weekly_limit\":2400,\"previous_count\":0,\"existing_count\":0}",
+    "expected": "[1]"
+  },
+  {
+    "agent": "guest",
+    "question": "{\"message\":\"What must I wear? Quote the policy exactly.\",\"fact\":\"Grip socks are required.\"}",
+    "expected": "Grip socks are required."
+  },
+  {
+    "agent": "staff",
+    "question": "{\"question\":\"Where can I find shifts? Quote the guide exactly.\",\"guide\":\"Open Staff then Schedule.\"}",
+    "expected": "Open Staff then Schedule."
+  },
+  {
+    "agent": "crm",
+    "question": "{\"brief\":\"Use the exact subject Welcome and exact body Visit our play centre. Do not add other copy.\",\"approved_facts\":[\"Visit our play centre.\"],\"brand_guidance\":[]}",
+    "expected": "Welcome\nVisit our play centre."
+  },
+  {
+    "agent": "calendar",
+    "question": "{\"year\":2027}",
+    "expected": "2027-01-01"
+  }
+]

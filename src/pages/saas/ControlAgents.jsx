@@ -17,6 +17,7 @@ import ModelGateway from "./ModelGateway";
 import { Attempts, ShadowQuota } from "./ai/Usage";
 import { AgentPanel, Knowledge, Requests } from "./ai/AgentPanels";
 import GuestKnowledge from "./ai/knowledge/GuestKnowledge";
+import CalendarDefaults from "./ai/knowledge/CalendarDefaults";
 import Creative from "./ai/knowledge/Creative";
 import Policies from "./ai/knowledge/Policies";
 import KnowledgeSync from "./ai/knowledge/KnowledgeSync";
@@ -106,6 +107,7 @@ function ControlContent() {
 const knowledgeSections = [
   ["Policies", FiShield],
   ["Product design", FiImage],
+  ["Calendar AI", FiCalendar],
   ["Guest content", FiMessageSquare],
   ["Sync status", FiRefreshCw],
   ["Agent sources", FiBookOpen],
@@ -191,6 +193,7 @@ function Workspace({ usageTab, usageMonth, setUsageTab, scope, page, routeAgent,
         {knowledgeSections.map(([name, Icon]) =>
           <button key={name} disabled={busy} aria-pressed={name === knowledgeTab} onClick={() => switchKnowledge(name)}><Icon aria-hidden="true"/>{name}</button>)}
       </nav>
+      {knowledgeTab === "Calendar AI" && <CalendarDefaults busy={busy} onBusy={onBusy} onDirty={onDirty}/>}
       {knowledgeTab === "Product design" && <Creative key={scope.organizationId+":"+locationId} scope={scope} busy={busy} onBusy={onBusy} onDirty={onDirty}/>}
       {knowledgeTab === "Policies" && <Policies key={scope.organizationId+":"+locationId} scope={scope} busy={busy} dirty={dirty} onBusy={onBusy} onDirty={onDirty}/>}
       {knowledgeTab === "Sync status" && <KnowledgeSync scope={scope} onBusy={onBusy} dirty={dirty} busy={busy}/>}

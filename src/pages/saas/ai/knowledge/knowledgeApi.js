@@ -16,9 +16,11 @@ const creativeRequest = ({locationId, organizationId, body}) => ({
   url: "/saas/agents/creative/" + encodeURIComponent(locationId), params: { organizationId },
   method: body ? "POST" : "GET", body
 });
-export const { useCreativeQuery, useSaveCreativeMutation, usePolicyRulesQuery, usePublishRuleMutation, useGuestSourceQuery, useChangeGuestSourceMutation, useKnowledgeSyncQuery, useReindexKnowledgeMutation } = baseApi.injectEndpoints({
+export const { useCalendarDefaultsQuery, useSaveCalendarDefaultsMutation, useCreativeQuery, useSaveCreativeMutation, usePolicyRulesQuery, usePublishRuleMutation, useGuestSourceQuery, useChangeGuestSourceMutation, useKnowledgeSyncQuery, useReindexKnowledgeMutation } = baseApi.injectEndpoints({
   overrideExisting: import.meta.env.DEV,
   endpoints: builder => ({
+    calendarDefaults: builder.query({query: () => ({url: "/saas/agents/calendar/defaults"}), keepUnusedDataFor: 0}),
+    saveCalendarDefaults: builder.mutation({query: body => ({url: "/saas/agents/calendar/defaults", method: "PUT", body})}),
     creative: builder.query({query: creativeRequest, keepUnusedDataFor: 0}),
     saveCreative: builder.mutation({query: creativeRequest}),
     policyRules: builder.query({ query: policyRequest, keepUnusedDataFor: 0 }),

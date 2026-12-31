@@ -32,3 +32,16 @@ test("ledger needs both dates and a supported location", () => {
   for (const change of [{locationId:""}, {locationId:"0"}, {from:""}, {to:""}, {to:"2024-12-31"}])
     assert.ok(runProblem({...range,...change}, true));
 });
+
+test("imported ledger batch size is validated, submitted as a number and visible in history", () => {
+  const range = { from: "2025-01-01", to: "2025-01-31", locationId: "2" };
+  for (const batchSize of ["1", "125", "500"]) {
+    const draft = {...range, batchSize};
+    assert.equal(runProblem(draft, true), null);
+    assert.equal(runBody(draft).batchSize, Number(batchSize));
+    assert.ok(runCoverage(runBody(draft)).includes("Batch size " + batchSize));
+  }
+  for (const batchSize of ["", "0", "-1", "1.5", "501", "1e2"])
+    assert.match(runProblem({...range, batchSize}, true), /batch size/);
+  assert.equal(Object.hasOwn(runBody(range), "batchSize"), false);
+});

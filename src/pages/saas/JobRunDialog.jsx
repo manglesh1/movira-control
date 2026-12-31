@@ -9,7 +9,10 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
   const dialog = useRef(null);
   const [draft, setDraft] = useState({ from: "", to: "", locationId: "" });
   const ledger = job.key === "ledger-sweep";
-  const problem = runProblem(draft, ledger);
+  const [batchSize, setBatchSize] = useState("500");
+  const imported = ledger && locations?.find(park => String(park.locationId) === draft.locationId)?.importedLedger;
+  const parameters = imported ? { ...draft, batchSize } : draft;
+  const problem = runProblem(parameters, ledger);
   const untouched = !draft.from && !draft.to && !draft.locationId;
   useEffect(() => { dialog.current.showModal(); }, []);
 
@@ -23,7 +26,7 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
       onClose={onClose} onCancel={event => { if (saving) event.preventDefault(); }}>
       <form onSubmit={event => {
         event.preventDefault();
-        if (!saving && !problem) onRun(runBody(draft));
+        if (!saving && !problem) onRun(runBody(parameters));
       }}>
         <header>
           <span className="js-clock"><FiCalendar aria-hidden="true" /></span>
@@ -45,10 +48,14 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
               </select>
               : <input inputMode="numeric" placeholder={ledger ? "Location number" : "All locations, or a location number"} {...field("locationId")} />}
           </label>
+          {imported && <label className="js-location">Batch size (bookings)
+            <input type="number" min="1" max="500" step="1" required value={batchSize}
+              onChange={event => { onEdit(); setBatchSize(event.target.value); }} />
+          </label>}
           {locationsFailed && <p role="alert">Locations could not be loaded. Close and try again to choose one.</p>}
           <div className="js-summary" aria-live="polite">
-            <strong>{problem || runCoverage(runBody(draft), locationName)}</strong>
-            <p>{ledger ? "For imported history, this replaces resolved entries in the selected period. For native ledgers, select the ledger start date through today to post missing entries. Payments are unchanged." : untouched ? "The figures for the chosen days are rebuilt from current records." :
+            <strong>{problem || runCoverage(runBody(parameters), locationName)}</strong>
+            <p>{ledger ? "Each imported batch commits separately. Unresolved bookings keep their entries. Native ledgers post from their start date through today. Payments are unchanged." : untouched ? "The figures for the chosen days are rebuilt from current records." :
               "Existing figures for these days are replaced. Long ranges can take a while."}</p>
           </div>
           {error && <p role="alert">{error}</p>}

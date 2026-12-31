@@ -28,7 +28,7 @@ test("coverage names the location and counts both end days, also across a clock 
 
 test("ledger needs both dates and a supported location", () => {
   const range = { from: "2025-01-01", to: "2025-01-31", locationId: "2" };
-  assert.equal(runProblem(range, true), null);
-  for (const change of [{locationId:""}, {locationId:4}, {from:""}, {to:""}, {to:"2024-12-31"}])
+  for (const locationId of ["1", "2", "3", "42"]) assert.equal(runProblem({...range, locationId}, true), null);
+  for (const change of [{locationId:""}, {locationId:"0"}, {from:""}, {to:""}, {to:"2024-12-31"}])
     assert.ok(runProblem({...range,...change}, true));
 });

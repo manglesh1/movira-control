@@ -41,14 +41,14 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
             {locations
               ? <select {...field("locationId")}>
                 <option value="">{ledger ? "Select a location" : "All locations"}</option>
-                {locations.filter(park => !ledger || [2, 3].includes(Number(park.locationId))).map(park => <option key={park.locationId} value={park.locationId}>{park.legalBusinessName}</option>)}
+                {locations.map(park => <option key={park.locationId} value={park.locationId}>{park.legalBusinessName}</option>)}
               </select>
-              : <input inputMode="numeric" placeholder={ledger ? "2 for St. Catharines or 3 for Windsor" : "All locations, or a location number"} {...field("locationId")} />}
+              : <input inputMode="numeric" placeholder={ledger ? "Location number" : "All locations, or a location number"} {...field("locationId")} />}
           </label>
           {locationsFailed && <p role="alert">Locations could not be loaded. Close and try again to choose one.</p>}
           <div className="js-summary" aria-live="polite">
             <strong>{problem || runCoverage(runBody(draft), locationName)}</strong>
-            <p>{ledger ? "This replaces imported ledger entries for the selected period. Unresolved entries stay in place. Live payments are unchanged." : untouched ? "The figures for the chosen days are rebuilt from current records." :
+            <p>{ledger ? "For imported history, this replaces resolved entries in the selected period. For native ledgers, select the ledger start date through today to post missing entries. Payments are unchanged." : untouched ? "The figures for the chosen days are rebuilt from current records." :
               "Existing figures for these days are replaced. Long ranges can take a while."}</p>
           </div>
           {error && <p role="alert">{error}</p>}
@@ -56,7 +56,7 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
         <footer>
           {ledger && <button type="button" className="js-cancel" disabled={saving || !untouched || job.running} onClick={onRegularRun}>Run hourly job</button>}
           <button type="button" className="js-cancel js-end" disabled={saving} onClick={() => dialog.current.close()}>Cancel</button>
-          <button type="submit" className="js-save" disabled={saving || Boolean(problem)}>{saving ? "Starting…" : ledger ? "Rebuild" : "Run"}</button>
+          <button type="submit" className="js-save" disabled={saving || Boolean(problem)}>{saving ? "Starting…" : ledger ? "Post ledger" : "Run"}</button>
         </footer>
       </form>
     </dialog>

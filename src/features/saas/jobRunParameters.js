@@ -14,7 +14,7 @@ export function runBody({ from, to, locationId }) {
 
 /** Why the form cannot be sent yet, or null. */
 export function runProblem({ from, to, locationId }, ledger = false) {
-  if (ledger && !["2", "3"].includes(String(locationId))) return "Choose St. Catharines or Windsor.";
+  if (ledger && !locationId) return "Choose a location.";
   if (ledger && (!from || !to)) return "Choose both ledger dates.";
   if (to && !from) return "Choose a start date.";
   if (from && to && to < from) return "The end date must be on or after the start date.";

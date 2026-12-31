@@ -45,3 +45,11 @@ test("imported ledger batch size is validated, submitted as a number and visible
     assert.match(runProblem({...range, batchSize}, true), /batch size/);
   assert.equal(Object.hasOwn(runBody(range), "batchSize"), false);
 });
+
+test("ledger run preserves basis, preview and booking limit", () => {
+  const args = { locationId: "3", from: "2026-11-01", to: "2026-11-30", batchSize: "500", basis: "cash", dryRun: true };
+  assert.deepEqual(runBody(args), { ...args, locationId: 3, batchSize: 500 });
+  assert.match(runCoverage(args), /Cash · Dry run/);
+  assert.ok(runProblem({ ...args, basis: "bad" }, true));
+  assert.equal(runProblem(args, true), null);
+});

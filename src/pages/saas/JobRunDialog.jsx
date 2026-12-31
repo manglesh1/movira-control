@@ -7,13 +7,13 @@ import "./JobScheduleDialog.css";
 // (another region): then the location is entered by number.
 export default function JobRunDialog({ job, locations, locationsFailed, locationName, saving, error, onRun, onRegularRun, onClose, onEdit }) {
   const dialog = useRef(null);
-  const [draft, setDraft] = useState({ from: "", to: "", locationId: "" });
+  const [draft, setDraft] = useState({ from: "", to: "", locationId: "", basis: "both", mode: "post" });
   const ledger = job.key === "ledger-sweep";
   const [batchSize, setBatchSize] = useState("500");
   const imported = ledger && locations?.find(park => String(park.locationId) === draft.locationId)?.importedLedger;
-  const parameters = imported ? { ...draft, batchSize } : draft;
+  const parameters = ledger ? { ...draft, batchSize, dryRun: draft.mode === "preview" } : { from: draft.from, to: draft.to, locationId: draft.locationId };
   const problem = runProblem(parameters, ledger);
-  const untouched = !draft.from && !draft.to && !draft.locationId;
+  const untouched = !draft.from && !draft.to && !draft.locationId && draft.mode === "post" && draft.basis === "both" && batchSize === "500";
   useEffect(() => { dialog.current.showModal(); }, []);
 
   const field = name => ({
@@ -48,14 +48,25 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
               </select>
               : <input inputMode="numeric" placeholder={ledger ? "Location number" : "All locations, or a location number"} {...field("locationId")} />}
           </label>
-          {imported && <label className="js-location">Batch size (bookings)
+          {ledger && <div className="js-dates js-location">
+            <label>Accounting basis<select {...field("basis")}>
+              <option value="both">Both (Cash then Accrual)</option>
+              <option value="cash">Cash only</option>
+              <option value="accrual">Accrual only</option>
+            </select></label>
+            <label>Run mode<select {...field("mode")}>
+              <option value="post">Post entries</option>
+              <option value="preview">Dry run</option>
+            </select></label>
+          </div>}
+          {ledger && <label className="js-location">Batch size (bookings)
             <input type="number" min="1" max="500" step="1" required value={batchSize}
               onChange={event => { onEdit(); setBatchSize(event.target.value); }} />
           </label>}
           {locationsFailed && <p role="alert">Locations could not be loaded. Close and try again to choose one.</p>}
           <div className="js-summary" aria-live="polite">
             <strong>{problem || runCoverage(runBody(parameters), locationName)}</strong>
-            <p>{ledger ? "Each imported batch commits separately. Unresolved bookings keep their entries. Native ledgers post from their start date through today. Payments are unchanged." : untouched ? "The figures for the chosen days are rebuilt from current records." :
+            <p>{ledger ? (parameters.dryRun ? "Preview only. No postings or analytics changes are saved." : "Each batch commits separately. Payments stay unchanged.") + (!imported && draft.basis !== "cash" ? " Select the full ledger period through today for native accrual." : "") : untouched ? "The figures for the chosen days are rebuilt from current records." :
               "Existing figures for these days are replaced. Long ranges can take a while."}</p>
           </div>
           {error && <p role="alert">{error}</p>}
@@ -63,7 +74,7 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
         <footer>
           {ledger && <button type="button" className="js-cancel" disabled={saving || !untouched || job.running} onClick={onRegularRun}>Run hourly job</button>}
           <button type="button" className="js-cancel js-end" disabled={saving} onClick={() => dialog.current.close()}>Cancel</button>
-          <button type="submit" className="js-save" disabled={saving || Boolean(problem)}>{saving ? "Starting…" : ledger ? "Post ledger" : "Run"}</button>
+          <button type="submit" className="js-save" disabled={saving || Boolean(problem)}>{saving ? "Starting…" : ledger ? (parameters.dryRun ? "Run preview" : "Post ledger") : "Run"}</button>
         </footer>
       </form>
     </dialog>

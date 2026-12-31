@@ -8,6 +8,10 @@ const root = "/saas/file-explorer";
 export const fileExplorerApi = baseApi.injectEndpoints({
   overrideExisting: import.meta.env.DEV,
   endpoints: (builder) => ({
+    inspectImages: builder.mutation({
+      query: body => ({ url: root + "/image-references", method: "POST", body, timeout: 120000 }),
+      transformResponse: response => response.data,
+    }),
     getExplorerSources: builder.query({
       query: () => `${root}/sources`,
       transformResponse: (response) => response?.data || [],

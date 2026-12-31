@@ -21,6 +21,7 @@ import AeroDataGrid from "../../components/aero/AeroDataGrid";
 import "../../components/aero/controlGridLayout.css";
 import {
   pullFile,
+  fileExplorerApi,
   useGetExplorerSourcesQuery,
   useLazyGetExplorerListingQuery,
   useLazyGetExplorerTailQuery,
@@ -227,6 +228,7 @@ export default function FileExplorer() {
   const store = useStore();
   const sources = useGetExplorerSourcesQuery();
   const [sourceId, setSourceId] = useState("");
+  const [inspect, scan] = fileExplorerApi.useInspectImagesMutation();
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState([]);
   const [cursor, setCursor] = useState(null);
@@ -249,10 +251,16 @@ export default function FileExplorer() {
     }
   }, [sourceId, sourceList]);
 
+  const listingVersion = useRef(0);
+  const currentScan = scan.originalArgs?.source === sourceId &&
+    scan.originalArgs?.keys?.length === selected.size &&
+    scan.originalArgs.keys.every(key => selected.has(key));
+
   const open = useCallback(async (nextPath, nextCursor) => {
     if (!sourceId) return;
+    const version = ++listingVersion.current;
     const result = await loadListing({ source: sourceId, path: nextPath, cursor: nextCursor || undefined }, false);
-    if (!result.data) return;
+    if (version !== listingVersion.current || !result.data) return;
     setEntries((current) => (nextCursor ? [...current, ...result.data.entries] : result.data.entries));
     setCursor(result.data.nextCursor);
     setTruncated(result.data.truncated && !result.data.nextCursor);
@@ -396,6 +404,20 @@ export default function FileExplorer() {
         }
       >
         <div className="grid gap-3 lg:grid-cols-[260px_minmax(0,1fr)]">
+          {(path === "uploads" || path.startsWith("ai-generated/")) && source?.type === "s3" && (
+            <section className="col-span-full rounded-lg p-3 text-sm" style={panel}>
+              <button type="button" className={buttonClass}
+                disabled={!selected.size || selected.size > 25 || scan.isLoading}
+                onClick={() => inspect({source:sourceId,keys:[...selected]})}>
+                {scan.isLoading ? "Checking references..." : "Check image references"}
+              </button>
+              <span className="ml-3">Select up to 25 images. This checks all locations in this database.</span>
+              {currentScan && scan.error && <p role="alert">{scan.error.data?.message || "Check incomplete"}</p>}
+              {currentScan && scan.data?.map(item =>
+                <p key={item.key} className="mt-2" title={item.key}>{item.key.split("/").pop().slice(0,12)} · {item.references.length ?
+                  "Protected · " + item.references.join(", ") : "No database references found"}</p>)}
+            </section>
+          )}
           <aside className="rounded-lg p-2" style={panel}>
             {sources.isLoading && <p className="p-2 text-xs">Loading sources…</p>}
             {sources.isError && <p role="alert" className="p-2 text-xs font-bold text-red-600">{errorText(sources.error)}</p>}

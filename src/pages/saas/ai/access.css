@@ -1,0 +1,32 @@
+.ai-access { display:grid; gap:16px; min-width:0; }
+.ai-access .ai-box { padding:20px; min-width:0; }
+.ai-access summary { cursor:pointer; font-weight:600; padding:12px 0; }
+.ai-policy,.ai-client { display:grid; align-items:center; gap:16px; padding:14px 0; border-top:1px solid var(--stroke-soft); }
+.ai-policy { grid-template-columns:minmax(0,1fr) auto auto; }
+.ai-client { grid-template-columns:minmax(0,1fr) auto; }
+.ai-access small { display:block; overflow-wrap:anywhere; margin-top:4px; color:#52657c; }
+.ai-access .a-btn { margin:4px; }
+.ai-access input:not([type=checkbox]),.ai-access select { padding:8px; border:1px solid var(--stroke-soft); border-radius:6px; max-width:100%; }
+.ai-grants label { display:flex; gap:8px; margin:8px 0; overflow-wrap:anywhere; }
+.ai-access input[readonly] { display:block; width:100%; }
+@media(max-width:720px){.ai-client{grid-template-columns:1fr;gap:6px}}
+
+.ai-access .ai-policy:first-of-type { margin-top: 14px; }
+.ai-access .access-status { color: var(--ink-600); font-size:13px; font-weight:600; }
+.ai-access .access-status[data-active=true] { color:var(--customer-accent,#047857); }
+.ai-access .access-switch {
+  width:44px; height:26px; border:0; border-radius:20px; background:#718096;
+  display:flex; align-items:center; padding:3px; cursor:pointer;
+}
+.ai-access .access-switch::before {
+  content:""; width:20px; height:20px; background:white; border-radius:50%;
+  box-shadow:0 1px 3px #0003;
+}
+.ai-access .access-switch[aria-checked=true] { background:#07845f; justify-content:flex-end; }
+.ai-access .access-switch:disabled { cursor:not-allowed; opacity:.5; }
+.ai-security-counts {display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin:16px 0}
+.ai-security-counts > div {padding:14px;border:1px solid var(--stroke-soft);border-radius:10px}
+.ai-security-counts strong {display:block;font-size:1.45rem;margin-top:5px;font-variant-numeric:tabular-nums}
+.ai-security-table {overflow:auto;margin-bottom:14px}
+.ai-security-table table {width:100%;text-align:left;border-collapse:collapse}
+.ai-security-table :is(th,td) {padding:12px 8px;border-bottom:1px solid var(--stroke-soft)}

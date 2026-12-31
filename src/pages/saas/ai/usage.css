@@ -1,0 +1,150 @@
+.uq-workspace {
+  display:grid;
+  gap:16px;
+  grid-template-columns:minmax(0,1fr);
+  --uq-line:1px solid var(--stroke-soft);
+  --uq-tint:color-mix(in srgb,var(--dash-accent) 5%,var(--surface-panel));
+}
+.uq-workspace .uq-tabs {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;
+  border:var(--uq-line);
+  padding:4px;
+  border-radius:13px;
+  background:var(--surface-input);
+}
+.uq-tabs button {background:transparent;border-color:transparent;padding:9px 6px;color:var(--text-base)}
+.uq-tabs button[aria-pressed=true] {
+  background:var(--surface-panel);
+  border:var(--uq-line);
+  color:var(--dash-accent);
+  box-shadow:0 2px 4px #102e3310;
+}
+.uq-tabs button:hover {color:var(--text-strong)}
+.uq-header,.uq-actions,.uq-location,.uq-allocation,.uq-meter,.uq-notes strong,.uq-stats h4 {
+  display:flex;align-items:center;gap:9px;
+}
+.uq-header,.uq-location,.uq-allocation {justify-content:space-between;flex-wrap:wrap}
+.uq-header {gap:14px;padding-bottom:6px}
+.uq-actions {flex-wrap:wrap}
+.uq-workspace .a-btn {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px}
+.uq-workspace :is(select,input,textarea) {
+  background:var(--surface-panel);color:var(--text-strong);border:1px solid var(--stroke-soft);
+  padding:8px 11px;border-radius:9px;max-width:100%;min-height:38px;font-size:14px;
+}
+.uq-workspace :is(input,select,button,textarea,summary):focus-visible {outline:2px solid var(--dash-accent);outline-offset:2px}
+.uq-stats,.uq-pair {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.uq-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.uq-stats article,.uq-pair>div,.uq-notes,.uq-allocation,.uq-trend {
+  border:var(--uq-line);padding:16px;border-radius:12px;min-width:0;
+}
+.uq-stats article:first-child,.uq-allocation,.uq-pair>div {background:var(--uq-tint)}
+.uq-stats h4 {font-size:13px;color:var(--text-base);font-weight:600}
+.uq-stats h4 svg,.uq-notes svg {color:var(--dash-accent);flex-shrink:0}
+.uq-stats b {display:block;font-size:clamp(21px,2.3cqw,30px);letter-spacing:-.035em;margin:6px 0}
+.uq-workspace small {font-size:12px}
+.uq-pill {
+  display:inline-flex;align-items:center;gap:5px;color:var(--text-base);
+  background:var(--surface-input);padding:4px 9px;border-radius:8px;font-size:12px;font-weight:600;vertical-align:middle;
+}
+.uq-pill[data-ok=true] {color:var(--dash-accent);background:var(--ai-soft)}
+.uq-header .uq-pill {margin-left:6px}
+.uq-allocation>div {flex:1 1 260px}
+.uq-meter {margin:6px 0;font-weight:650;font-size:12px}
+.uq-track {flex:1;height:8px;border-radius:6px;background:var(--stroke-soft);overflow:hidden}
+.uq-track i {display:block;height:100%;border-radius:6px;background:var(--dash-accent)}
+.uq-locations {padding-top:10px}
+.uq-locations section {border:var(--uq-line);border-radius:12px;margin-top:10px;overflow:hidden}
+.uq-location,.uq-locations section>p {padding:12px 15px}
+.uq-location span {color:var(--text-base);font-size:13px}
+.uq-workspace>.ai-box>.uq-location {padding:8px 0 0}
+.uq-workspace .uq-location h3 {margin:0}
+.uq-scroll {overflow-x:auto}
+.uq-workspace table {width:100%;font-size:13px;border-collapse:collapse}
+.uq-workspace :is(th,td) {padding:11px 14px;border-top:var(--uq-line);white-space:nowrap}
+.uq-workspace thead {background:var(--surface-input);color:var(--text-base)}
+.uq-scroll table {text-align:left}
+.uq-scroll :is(th,td):is(:nth-child(3),:last-child) {text-align:right}
+.uq-workspace tbody tr:hover {background:var(--uq-tint)}
+.uq-notes {background:color-mix(in srgb,#e69912 7%,var(--surface-panel));border-color:color-mix(in srgb,#e69912 34%,var(--stroke-soft))}
+.uq-notes svg {color:currentColor}
+.uq-notes ul {list-style:disc;padding-left:22px;color:var(--text-base);font-size:13px;margin-top:6px}
+.uq-workspace details {border:var(--uq-line);padding:13px 16px;border-radius:10px}
+.uq-workspace summary {font-weight:600;cursor:pointer}
+.uq-workspace fieldset {min-width:0;gap:14px}
+.uq-workspace label {min-width:0;font-size:13px;font-weight:600}
+.uq-workspace form {border-top:var(--uq-line);padding-top:16px}
+.uq-trend {margin-top:18px}
+.uq-trend>div {display:grid;grid-template-columns:65px minmax(40px,1fr) minmax(80px,auto);align-items:center;gap:12px;margin-top:10px;font-size:13px}
+.uq-trend strong {text-align:right}
+@container (max-width:960px) {
+  .uq-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:720px) {
+  .uq-workspace .uq-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .uq-workspace .ai-box {padding:14px}
+  .uq-pair {grid-template-columns:minmax(0,1fr)}
+  .uq-stats {gap:8px}
+  .uq-stats article {padding:11px}
+  .uq-actions>* {flex:1 1 auto}
+  .uq-workspace fieldset>label,.uq-workspace fieldset :is(input,select) {width:100%}
+}
+@container (max-width:410px) {
+  .uq-stats {grid-template-columns:minmax(0,1fr)}
+}
+
+/* Keep the five usage sections aligned within the available workspace. */
+.ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs {
+  grid-template-columns:1fr 1.4fr 1fr 1.15fr .85fr;
+  background:var(--surface-muted); padding:5px; gap:4px; border-radius:12px;
+}
+.ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs button {
+  display:flex; gap:8px; justify-content:center; align-items:center;
+  min-width:0; min-height:44px; line-height:1.3; font-size:14px;
+  border:1px solid transparent; background:transparent; padding:8px;
+}
+:is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs svg {width:17px;height:17px;flex:none}
+.ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs button:hover {background:var(--surface-input)}
+.ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs button[aria-pressed=true] {
+  background:var(--surface-panel);color:var(--brand-primary-deep);
+  border-color:var(--stroke-soft);box-shadow:var(--shadow-soft)
+}
+.uq-context {font-size:14px;color:var(--text-base);margin:0 3px}
+.uq-stack {display:grid;gap:var(--ac-gap,16px);grid-template-columns:minmax(0,1fr)}
+.ai-control .uq-console .ai-box {padding:var(--ac-pad,20px);min-width:0;line-height:1.55}
+.ai-control .uq-console .ai-box h3 {font-size:17px;line-height:1.4;margin-bottom:5px}
+.uq-console .uq-stats article,.uq-console .uq-counter,.uq-console .uq-service-stats div {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;
+  gap:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.uq-console .uq-stats article[data-warning=true] {background:color-mix(in srgb,#f59e0b 9%,var(--surface-panel))}
+.uq-console .uq-stats h4 {line-height:1.35;align-items:flex-start}
+.uq-console .uq-number,.uq-counter>b,.uq-service-stats dd {
+  display:block;font-size:24px;line-height:1.3;font-weight:650;
+  font-variant-numeric:tabular-nums;color:var(--text-strong);margin:4px 0
+}
+.uq-counter .uq-meter {width:100%}
+.uq-console .uq-location {gap:12px}
+.uq-console .uq-scroll {border:var(--uq-line);border-radius:10px}
+.uq-console .uq-scroll th {border-top:none}
+.uq-console .uq-requests :is(td,th):nth-child(n+3) {text-align:right;font-variant-numeric:tabular-nums}
+.uq-console .uq-empty {padding:36px 16px;text-align:center;background:var(--surface-input);border-radius:10px;margin-top:16px}
+.uq-console .uq-stack form {border:0;margin:0;padding:0}
+.uq-console .uq-stack fieldset>label {flex:1;min-width:190px}
+.uq-console .uq-stack fieldset input {width:100%;height:42px}
+.uq-credit {border-top:var(--uq-line);padding-top:16px}
+.uq-console .ai-access>button {justify-self:end}
+.uq-console .uq-service-stats {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0;padding-block:12px;border-block:var(--uq-line)}
+.uq-service-stats dt {font-size:13px;color:var(--text-base)}
+.uq-service-stats dd {font-size:20px}
+.uq-console .ai-access .uq-pair>p {padding:22px;border:var(--uq-line);border-radius:12px}
+@container (max-width:1050px) {
+  .ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs button {flex-direction:column;font-size:13px;gap:5px}
+  .uq-console .uq-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:740px) {
+  .ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .ai-control :is(.uq-console,.ai-knowledge-workspace,.staff-reviews) .uq-tabs button {padding:6px 2px;font-size:12px;overflow-wrap:anywhere}
+  .uq-console .uq-pair {grid-template-columns:1fr}
+}

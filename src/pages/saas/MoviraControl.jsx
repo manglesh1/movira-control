@@ -1,6 +1,7 @@
 import { formatControlDate } from "../../features/saas/displayDate.js";
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import CustomerAuthSettings from "./CustomerAuthSettings";
+import EmailLimitsSettings from "./EmailLimitsSettings";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -2914,6 +2915,7 @@ export function ParkDetail() {
       {!section ? (
         <>
           <OverviewPanel park={park} />
+          <EmailLimitsSettings key={`email-limits:${park.locationId}`} locationId={park.locationId} />
           <WaiverSearchCacheSettings key={`${park.locationId}:${park.waiverSearchCacheDays}`} park={park} />
         </>
       ) : null}

@@ -558,6 +558,17 @@ export const moviraControlApi = baseApi.enhanceEndpoints({addTagTypes:["ControlH
       }),
       invalidatesTags: (result, error, { locationId }) => ["SaasControl", { type: "SaasControl", id: locationId }, { type: "SaasControl", id: `audit-${locationId}` }],
     }),
+    getSaasParkEmailLimits: builder.query({
+      query: (locationId) => `/saas/parks/${locationId}/email-limits`,
+      transformResponse: (response) => response.data,
+      providesTags: (_result, _error, locationId) => [{ type: "SaasControl", id: `email-limits-${locationId}` }],
+    }),
+    updateSaasParkEmailLimits: builder.mutation({
+      query: ({ locationId, ...body }) => ({ url: `/saas/parks/${locationId}/email-limits`, method: "PUT", body }),
+      invalidatesTags: (_result, error, { locationId }) => error ? [] : [
+        { type: "SaasControl", id: `email-limits-${locationId}` }, { type: "SaasControl", id: `audit-${locationId}` },
+      ],
+    }),
     updateSaasParkWaiverSearchCache: builder.mutation({
       query: ({ locationId, days }) => ({
         url: `/saas/parks/${locationId}/waiver-search-cache`,
@@ -684,6 +695,8 @@ export const {
   useLazyGetSaasInvoiceDocumentQuery,
   useUpdateSaasParkOnboardingMutation,
   useUpdateSaasParkLanguagesMutation,
+  useGetSaasParkEmailLimitsQuery,
+  useUpdateSaasParkEmailLimitsMutation,
   useUpdateSaasParkWaiverSearchCacheMutation,
   useDeleteSaasParkMutation,
   useLazyGetSaasParkPermanentDeletePreviewQuery,

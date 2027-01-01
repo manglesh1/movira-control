@@ -40,13 +40,13 @@ export default function GuestKnowledge({ scope, dirty, onDirty, onBusy }) {
       if (preview) return result.data;
       onDirty(false);
       const warning = result.data?.refresh?.synced === false || result.data?.cacheRefreshed === false;
-      notify({ warning, text: warning ? "Published. Revalidate the catalog before relying on these answers." :
+      notify({ warning, text: warning ? "Saved, but live answers may be outdated. Open Booking catalog and select Revalidate catalog." :
         result.data?.auditRecorded === false ? "Published, but the audit entry failed." : message || result.message || "Saved." });
       reload(n => n + 1);
       await query.refetch();
       return result.data;
     } catch (error) {
-      notify({ warning: true, text: error?.data?.message || "The operation could not be confirmed. Refresh to check the saved version." });
+      notify({ warning: true, text: (error?.data?.message === "Invalid URL" && action === "/enable" ? "The booking portal connection needs configuration. Contact your administrator." : error?.data?.message) || "The operation could not be confirmed. Refresh to check the saved version." });
     } finally { onBusy(false); }
   }
   const state = query.currentData;

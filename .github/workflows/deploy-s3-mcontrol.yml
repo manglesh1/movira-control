@@ -52,6 +52,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Run Control regression tests before publishing
+        run: npm test
+
       - name: Test deployment verification
         run: node --test scripts/verify-deployment.test.mjs scripts/support-upload-waf.test.mjs
 

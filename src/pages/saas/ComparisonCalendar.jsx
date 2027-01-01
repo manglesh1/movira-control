@@ -26,12 +26,14 @@ function PushPanel({ year }) {
   const [push, pushing] = usePushCalendarMutation();
   const [message, setMessage] = useState("");
   const parksText = (count) => `${count} ${count === 1 ? "park" : "parks"}`;
+  const daysText = (count) => `${count} ${count === 1 ? "day" : "days"}`;
+  const copies = plan?.hours?.days ? `Last year's opening hours will be copied to ${daysText(plan.hours.days)} in ${parksText(plan.hours.parks)}.` : "";
   const send = async () => {
-    if (!window.confirm(`Push the ${year} calendar to all parks? ${plan.parks ? `Managers of ${parksText(plan.parks)} will be notified.` : "Nobody will be notified: only past dates change."}`)) return;
+    if (!window.confirm(`Push the ${year} calendar to all parks? ${plan.parks ? `Managers of ${parksText(plan.parks)} will be notified.` : "Nobody will be notified: only past dates change."}${copies ? ` ${copies}` : ""}`)) return;
     setMessage("");
     try {
       const result = await push({ year, version: plan.version }).unwrap();
-      setMessage(`Pushed ${result.changes} ${result.changes === 1 ? "date" : "dates"}. ${parksText(result.notified)} notified.${result.notified < result.parks ? ` ${parksText(result.parks - result.notified)} could not be notified.` : ""}`);
+      setMessage(`Pushed ${result.changes} ${result.changes === 1 ? "date" : "dates"}. ${parksText(result.notified)} notified.${result.notified < result.parks ? ` ${parksText(result.parks - result.notified)} could not be notified.` : ""}${result.hours ? ` Last year's hours copied to ${daysText(result.hours)}.` : ""}${result.slotsFailed?.length ? ` Booking times could not be updated for park ${result.slotsFailed.join(", ")}: save its special days again.` : ""}`);
     } catch (failure) { setMessage(apiMessage(failure)); refetch(); }
   };
   if (isError) return <p role="alert" className="text-(--brand-danger)">{apiMessage(error)} <button type="button" className="underline" onClick={refetch}>Try again</button></p>;
@@ -45,6 +47,7 @@ function PushPanel({ year }) {
         {count > 0 && <button type="button" disabled={pushing.isLoading} onClick={send} className="min-h-10 rounded-lg bg-(--brand-primary) px-4 font-bold text-white">{pushing.isLoading ? "Pushing…" : `Push ${year} to parks`}</button>}
       </div>
       {message && <p role="status">{message}</p>}
+      {count > 0 && copies && <p>{copies} Days a park already set are not changed; other days use its regular hours.</p>}
       {count > 0 && <details><summary className="cursor-pointer font-bold">What changes · {plan.parks ? `${parksText(plan.parks)} will be notified` : "no park will be notified"}</summary>
         <ul className="mt-2 grid gap-1">{plan.changes.map((change) => <li key={`${change.region}-${change.eventKey}`}>{change.regionName} · {(change.after || change.before).name}: {change.before ? `${datesOf(change.before)} → ` : ""}{change.after ? datesOf(change.after) : "removed"}</li>)}</ul></details>}
     </section>

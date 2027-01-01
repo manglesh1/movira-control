@@ -1,7 +1,7 @@
 import JobRunDialog from "./JobRunDialog";
 import JobScheduleDialog from "./JobScheduleDialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FiCalendar, FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
+import { FiClock, FiEdit2, FiPause, FiPlay, FiPower } from "react-icons/fi";
 import AeroDataGrid from "../../components/aero/AeroDataGrid";
 import "../../components/aero/controlGridLayout.css";
 import { dateTime, frequencyLabel, historyPagination, jobStatus } from "../../features/saas/backgroundJobGrid";
@@ -399,9 +399,7 @@ export default function BackgroundJobs() {
         <button type="button" className="icon-btn" aria-label={job.enabled ? "Disable" : "Enable"} title={job.enabled ? "Disable" : "Enable"}
           disabled={busy || !job.available} onClick={() => update(job, false)}>{job.enabled ? <FiPause /> : <FiPower />}</button>
         {job.manual && <button type="button" className="icon-btn" aria-label="Run now" title="Run now"
-          disabled={busy || !job.available || !job.enabled || job.queued || job.running} onClick={() => { if (job.key === "ledger-sweep" && job.takesParameters) { setNotice(null); setRunEditor(job.key); } else update(job, true); }}><FiPlay /></button>}
-        {job.takesParameters && <button type="button" className="icon-btn" aria-label="Run with parameters" title="Run with parameters" aria-haspopup="dialog"
-          disabled={busy || !job.available || !job.enabled || job.queued} onClick={() => { setNotice(null); setRunEditor(job.key); }}><FiCalendar /></button>}
+          disabled={busy || !job.available || !job.enabled || job.queued || (job.running && !job.takesParameters)} aria-haspopup={job.takesParameters ? "dialog" : undefined} onClick={() => { if (job.takesParameters) { setNotice(null); setRunEditor(job.key); } else update(job, true); }}><FiPlay /></button>}
         {job.scheduleEditable && <button type="button" className="icon-btn" aria-label="Edit schedule" title="Edit schedule" aria-haspopup="dialog"
           disabled={busy} onClick={() => { setNotice(null); setScheduleEditor(job.key); }}><FiEdit2 /></button>}
       </>

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runBody, runCoverage, runProblem } from "./jobRunParameters.js";
+import { runDraft, runBody, runCoverage, runProblem } from "./jobRunParameters.js";
 
 test("only filled-in fields are sent", () => {
   assert.deepEqual(runBody({ from: "2026-01-01", to: "2026-01-31", locationId: "3" }), { from: "2026-01-01", to: "2026-01-31", locationId: 3 });
@@ -52,4 +52,27 @@ test("ledger run preserves basis, preview and booking limit", () => {
   assert.match(runCoverage(args), /Cash · Dry run/);
   assert.ok(runProblem({ ...args, basis: "bad" }, true));
   assert.equal(runProblem(args, true), null);
+});
+
+test("Run now sends only the supported parameters for each report job", () => {
+  const draft = { from: "2025-01-01", to: "2025-01-31", locationId: "3", basis: "cash", mode: "preview" };
+  for (const key of ["area-usage", "attendance-summary", "attendance-check-ins", "funds-received",
+    "crm-overview", "crm-overview-repair", "revenue-summary", "ledger-daily", "ledger-sweep"]) {
+    const values = runDraft(key, draft, "500", "2");
+    assert.equal(runProblem(values, key === "ledger-sweep"), null);
+    const body = runBody(values);
+    assert.equal(body.locationId, 3);
+    assert.equal(body.batchDays, key === "ledger-sweep" ? undefined : 2);
+    assert.equal(body.batchSize, key === "ledger-sweep" ? 500 : undefined);
+    assert.equal(body.dryRun, key === "ledger-sweep" ? true : undefined);
+    assert.equal(body.basis, ["ledger-daily", "revenue-summary", "ledger-sweep"].includes(key) ? "cash" : undefined);
+  }
+});
+
+test("analytics history and location-only requests reflect actual batches", () => {
+  const values = { from: "2025-01-01", batchDays: "1", basis: "cash" };
+  assert.match(runCoverage(runBody(values)), /Cash · 1 day per batch/);
+  assert.doesNotMatch(runCoverage(runBody(values)), /Post/);
+  for (const batchDays of ["", "0", "1.5", "8"]) assert.ok(runProblem({ ...values, batchDays }));
+  assert.deepEqual(runBody(runDraft("funds-received", { locationId: "2" }, "500", "7")), { locationId: 2 });
 });

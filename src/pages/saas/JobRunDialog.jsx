@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FiCalendar, FiX } from "react-icons/fi";
-import { runBody, runCoverage, runProblem } from "../../features/saas/jobRunParameters";
+import { runDraft, runBody, runCoverage, runProblem } from "../../features/saas/jobRunParameters";
 import "./JobScheduleDialog.css";
 
 // locations: the parks of this region, or null when they are not known here
@@ -11,14 +11,15 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
   const ledger = job.key === "ledger-sweep";
   const [batchSize, setBatchSize] = useState("500");
   const imported = ledger && locations?.find(park => String(park.locationId) === draft.locationId)?.importedLedger;
-  const parameters = ledger ? { ...draft, batchSize, dryRun: draft.mode === "preview" } : { from: draft.from, to: draft.to, locationId: draft.locationId };
+  const [batchDays, setBatchDays] = useState("7");
+  const parameters = runDraft(job.key, draft, batchSize, batchDays);
   const problem = runProblem(parameters, ledger);
-  const untouched = !draft.from && !draft.to && !draft.locationId && draft.mode === "post" && draft.basis === "both" && batchSize === "500";
+  const untouched = !draft.from && !draft.to && !draft.locationId && draft.mode === "post" && draft.basis === "both" && batchSize === "500" && batchDays === "7";
   useEffect(() => { dialog.current.showModal(); }, []);
 
   const field = name => ({
     value: draft[name],
-    onChange: event => { onEdit(); setDraft({ ...draft, [name]: event.target.value }); },
+    onChange: event => { onEdit(); if (name === "from" && !event.target.value) setBatchDays("7"); setDraft({ ...draft, [name]: event.target.value }); },
   });
 
   return (
@@ -30,7 +31,7 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
       }}>
         <header>
           <span className="js-clock"><FiCalendar aria-hidden="true" /></span>
-          <div><h2 id="job-run-title">{ledger ? "Rebuild ledger postings" : "Run for past dates"}</h2><p id="job-run-name">{job.name}</p></div>
+          <div><h2 id="job-run-title">{ledger ? "Rebuild ledger postings" : "Run with parameters"}</h2><p id="job-run-name">{job.name}</p></div>
           <button className="js-close" type="button" aria-label="Close" disabled={saving}
             onClick={() => dialog.current.close()}><FiX /></button>
         </header>
@@ -48,17 +49,22 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
               </select>
               : <input inputMode="numeric" placeholder={ledger ? "Location number" : "All locations, or a location number"} {...field("locationId")} />}
           </label>
-          {ledger && <div className="js-dates js-location">
-            <label>Accounting basis<select {...field("basis")}>
-              <option value="both">Both (Cash then Accrual)</option>
+          {parameters.basis && <div className="js-dates js-location">
+            <label>{ledger ? "Accounting basis" : "Ledger totals basis"}<select {...field("basis")}>
+              <option value="both">{ledger ? "Both (Cash then Accrual)" : "Both"}</option>
               <option value="cash">Cash only</option>
               <option value="accrual">Accrual only</option>
             </select></label>
-            <label>Run mode<select {...field("mode")}>
+            {ledger && <label>Run mode<select {...field("mode")}>
               <option value="post">Post entries</option>
               <option value="preview">Dry run</option>
-            </select></label>
+            </select></label>}
           </div>}
+          {!ledger && <label className="js-location">Batch size (days)
+            <input type="number" min="1" max="7" step="1" required disabled={!draft.from} value={batchDays}
+              onChange={event => { onEdit(); setBatchDays(event.target.value); }} />
+            <small>{draft.from ? "Each batch covers up to 7 days per location." : "Choose a start date to set the batch size."}</small>
+          </label>}
           {ledger && <label className="js-location">Batch size (bookings)
             <input type="number" min="1" max="500" step="1" required value={batchSize}
               onChange={event => { onEdit(); setBatchSize(event.target.value); }} />
@@ -72,7 +78,7 @@ export default function JobRunDialog({ job, locations, locationsFailed, location
           {error && <p role="alert">{error}</p>}
         </fieldset>
         <footer>
-          {ledger && <button type="button" className="js-cancel" disabled={saving || !untouched || job.running} onClick={onRegularRun}>Run hourly job</button>}
+          <button type="button" className="js-cancel" disabled={saving || !untouched || job.running} onClick={onRegularRun}>{ledger ? "Run hourly job" : "Run usual job"}</button>
           <button type="button" className="js-cancel js-end" disabled={saving} onClick={() => dialog.current.close()}>Cancel</button>
           <button type="submit" className="js-save" disabled={saving || Boolean(problem)}>{saving ? "Starting…" : ledger ? (parameters.dryRun ? "Run preview" : "Post ledger") : "Run"}</button>
         </footer>

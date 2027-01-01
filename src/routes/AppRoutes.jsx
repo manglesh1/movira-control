@@ -41,6 +41,7 @@ const BackgroundJobsPage = lazy(() => import("../pages/saas/BackgroundJobs"));
 const FileExplorerPage = lazy(() => import("../pages/saas/FileExplorer"));
 const ControlSettingsPage = lazy(() => import("../pages/saas/ControlSettings"));
 const PayrollRulesPage = lazy(() => import("../pages/saas/PayrollRules"));
+const ComparisonCalendarPage = lazy(() => import("../pages/saas/ComparisonCalendar"));
 const PayrollRuleDetailPage = lazy(() => import("../pages/saas/PayrollRuleDetail"));
 
 function ControlGuard() {
@@ -94,6 +95,7 @@ export default function AppRoutes() {
             <Route path="/movira-control/payments/venues/:locationId" element={<PolicyRoute policy="venues"><PaymentVenueDetailPage /></PolicyRoute>} />
             <Route path="/movira-control/payments/gateways" element={<PolicyRoute policy="gateways"><PaymentPaymentsPage /></PolicyRoute>} />
             <Route path="/movira-control/support" element={<PolicyRoute policy="support"><SupportWorkspace /></PolicyRoute>} />
+            <Route path="/movira-control/comparison-calendar" element={<PolicyRoute policy="comparisonCalendar"><ComparisonCalendarPage /></PolicyRoute>} />
             <Route path="/movira-control/payroll-rules" element={<PolicyRoute policy="payrollRules"><PayrollRulesPage /></PolicyRoute>} />
             <Route path="/movira-control/payroll-rules/:region" element={<PolicyRoute policy="payrollRules"><PayrollRuleDetailPage /></PolicyRoute>} />
             <Route path="/movira-control/transfers" element={<PolicyRoute policy="transfers"><LocationTransfersPage /></PolicyRoute>} />

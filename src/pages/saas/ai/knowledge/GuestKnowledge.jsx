@@ -9,7 +9,7 @@ import "./knowledge.css";
 
 const sources = [
   { label: "Booking catalog", path: "", icon: <FiLayers/> },
-  { label: "Documents", path: "/documents", icon: <FiBookOpen/> },
+  { label: "Location knowledge", path: "/documents", icon: <FiBookOpen/> },
   { label: "Guided questions", path: "/guided-questions", icon: <FiMessageCircle/> },
 ];
 
@@ -67,12 +67,12 @@ export default function GuestKnowledge({ scope, dirty, onDirty, onBusy }) {
 }
 
 function Catalog({ state, run }) {
-  const { park, catalogPortals = [], portals = [], service } = state;
-  const report = park.validation;
+  const { locationStatus = {}, catalogPortals = [], portals = [], service } = state;
+  const report = locationStatus.validation;
   const [selected, choose] = useState(String(catalogPortals.find(p => p.checkoutId === state.selectedCheckoutId)?.checkoutId || catalogPortals[0]?.checkoutId || ""));
   return <div className="knowledge-stack">
-    <div className="kb-catalog"><div><h4>Booking catalog</h4><strong className="uq-pill" data-ok={park.enabled}>{park.enabled ? "Active" : park.state?.replaceAll("_", " ") || "Inactive"}</strong>
-      </div><small>{park.lastValidatedAt ? "Validated " + new Date(park.lastValidatedAt).toLocaleString() : "No validation recorded"}</small></div>
+    <div className="kb-catalog"><div><h4>Booking catalog</h4><strong className="uq-pill" data-ok={locationStatus.enabled}>{locationStatus.enabled ? "Active" : locationStatus.state?.replaceAll("_", " ") || "Inactive"}</strong>
+      </div><small>{locationStatus.lastValidatedAt ? "Validated " + new Date(locationStatus.lastValidatedAt).toLocaleString() : "No validation recorded"}</small></div>
     {service?.available === false && <p role="alert">{service.message || "Catalog service unavailable."}</p>}
     {catalogPortals.length ? <label>Primary booking portal<AiSelect aria-label="Primary booking portal" value={selected} onChange={e => choose(e.target.value)}>
       {catalogPortals.map(p => <option key={p.checkoutId} value={p.checkoutId}>{p.name} · {p.slug}</option>)}</AiSelect></label>
@@ -82,12 +82,12 @@ function Catalog({ state, run }) {
     </section>}
     {report && <details><summary>Validation report · {report.passed ? "Passed" : "Review required"}</summary>
       <p>{report.evaluation?.totalCases ?? "—"} checks · {report.knowledgeIndex?.chunkCount ?? "—"} indexed passages</p>
-      <small>{park.catalogVersion}</small>
+      <small>{locationStatus.catalogVersion}</small>
       {[...(report.errors || []), ...(report.warnings || []), ...(report.exclusions || []), ...(report.evaluation?.failedCases || [])].map((item,i) =>
         <p key={i}>{item.message || item.error || item.reason || item.code || String(item)}</p>)}</details>}
     <div className="knowledge-actions kb-footer">
-      <button className="primary" disabled={!selected} onClick={() => run("/enable", { checkoutId: Number(selected) }, { confirm: "Validate and activate all included portals", message: "Catalog validated and activated." })}>{park.enabled ? "Revalidate catalog" : "Validate and activate"}</button>
-      {(park.enabled || park.state === "inconsistent") && <button onClick={() => run("/disable", {}, { confirm: "Deactivate Guest AI", message: "Guest AI deactivated." })}>Deactivate</button>}
+      <button className="primary" disabled={!selected} onClick={() => run("/enable", { checkoutId: Number(selected) }, { confirm: "Validate and activate all included portals", message: "Catalog validated and activated." })}>{locationStatus.enabled ? "Revalidate catalog" : "Validate and activate"}</button>
+      {(locationStatus.enabled || locationStatus.state === "inconsistent") && <button onClick={() => run("/disable", {}, { confirm: "Deactivate Guest AI", message: "Guest AI deactivated." })}>Deactivate</button>}
     </div>
   </div>;
 }

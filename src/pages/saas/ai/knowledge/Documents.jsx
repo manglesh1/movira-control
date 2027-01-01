@@ -10,6 +10,10 @@ export default function Documents({ state, run, dirty, onDirty }) {
   const [search, filter] = useState("");
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(null);
+  const [mode, setMode] = useState("text");
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
   async function preview() {
     setResult(null);
     const data = await run("/preview", { query: question.trim(), version: state.publishedVersion }, { preview: true });
@@ -19,11 +23,41 @@ export default function Documents({ state, run, dirty, onDirty }) {
   const doc = docs.find(d => d.id === active);
   function update(items) { setDocs(items); onDirty(true); }
   function edit(values) { update(docs.map(d => d.id === active ? { ...d, ...values } : d)); }
-  function add() {
+  function add(values = {}) {
     const id = "guidance_" + crypto.randomUUID();
-    update([...docs, { id, title: "", content: "", sourceUrl: "", kind: "policy" }]);
+    update([...docs, { id, title: "", content: "", sourceUrl: "", kind: "faq", ...values }]);
     select(id);
     filter("");
+    setUrl("");
+    setError("");
+  }
+  async function importSource(file) {
+    setError("");
+    if (mode === "map") {
+      if (!/^https:\/\/(?:(?:www\.)?google\.com\/maps\/|maps\.google\.com\/|maps\.app\.goo\.gl\/|maps\.apple\.com\/)\S+$/i.test(url.trim()))
+        return setError("Use a Google Maps or Apple Maps HTTPS link for this location.");
+      return add({ title: "Directions", kind: "other", sourceUrl: url.trim(),
+        content: "Open the map for directions to this location." });
+    }
+    if (file && file.size > 3000000) return setError("Choose a PDF up to 3 MB.");
+    setReading(true);
+    try {
+      let body = { kind: "web", url: url.trim() };
+      if (file) {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        body = { kind: "pdf", content: data.split(",")[1] };
+      }
+      const extracted = await run("/import", body, { preview: true });
+      if (extracted) add({ content: extracted.content, sourceUrl: body.url || "",
+        title: file ? file.name.replace(/\.pdf$/i, "").slice(0,160) : "" });
+    } catch {
+      setError("Unable to read this source.");
+    } finally { setReading(false); }
   }
   async function remove() {
     if (!await ask("Remove this document from the draft?", "Remove document", "Cancel")) return;
@@ -35,11 +69,27 @@ export default function Documents({ state, run, dirty, onDirty }) {
     const documents = docs.map(({ id, title, kind, content, sourceUrl }) => ({ id, title, kind, content, sourceUrl }));
     return run("", { documents, expectedDraftVersion: state.draftVersion }, { method: "PUT", message: "Draft saved. Live answers are unchanged." });
   }
-  const invalid = docs.some(d => !d.title.trim() || d.content.trim().length < 20);
+  const invalid = docs.some(d => !d.title.trim() || d.content.trim().length < 20 || d.content.length > 10000);
   return <div className="knowledge-stack">
     <div className="ai-title"><div><strong>{docs.length} of 30 documents · {state.publishedCount} published</strong>
       <small>{dirty ? "Unsaved edits" : state.hasUnpublishedChanges ? "Draft ready for review" : "No unpublished changes"}</small></div>
-      <button disabled={docs.length >= 30} onClick={add}>Add document</button></div>
+      </div>
+    <fieldset disabled={reading || docs.length >= 30} className="knowledge-stack">
+      <nav className="kb-sources" aria-label="Add location knowledge">
+        {Object.entries({text:"Text",web:"Website",map:"Map link",pdf:"PDF"}).map(([key,label]) =>
+          <button type="button" key={key} aria-pressed={mode === key} onClick={()=>{setMode(key);setError("");setUrl("");}}>{label}</button>)}
+      </nav>
+      {mode === "text" ? <div><button type="button" onClick={()=>add()}>Add document</button></div>
+        : mode === "pdf" ? <label>Upload PDF · up to 3 MB<input type="file" accept="application/pdf,.pdf"
+            onChange={e=>{const file=e.target.files[0];e.target.value="";if(file) importSource(file);}}/></label>
+        : <div className="knowledge-actions">
+          <label style={{flex:1}}>{mode==="web" ? "Public page URL" : "Google Maps or Apple Maps URL"}
+            <input type="url" maxLength={1500} value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://"/></label>
+          <button type="button" disabled={!url.trim()} onClick={()=>importSource()}>{mode==="web" ? "Import text" : "Add map"}</button>
+        </div>}
+      <small>Review each draft before publishing. Website and PDF imports are snapshots. Use one map per location.</small>
+      {error && <p role="alert">{error}</p>}
+    </fieldset>
     {docs.length ? <div className="knowledge-grid">
       <aside><input type="search" aria-label="Search documents" placeholder="Search documents" value={search} onChange={e => filter(e.target.value)}/>
         {!matches.length && <p className="kb-empty">No documents match your search.</p>}
